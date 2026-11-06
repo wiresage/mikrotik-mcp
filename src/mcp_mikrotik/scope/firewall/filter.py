@@ -16,6 +16,7 @@ async def mikrotik_create_filter_rule(
     chain: Literal["input", "forward", "output"],
     action: Literal["accept", "drop", "reject", "jump", "log", "passthrough", "return", "tarpit", "fasttrack-connection"],
     jump_target: Optional[str] = None,
+    reject_with: Optional[str] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -73,6 +74,10 @@ async def mikrotik_create_filter_rule(
 
     if jump_target:
         cmd += f' jump-target="{ros_quoted(jump_target)}"'
+    if reject_with:
+        if any(c in reject_with for c in ('"', "'", '\n', '\r', ' ', '\t', ';', '$')):
+            return "Failed to create firewall filter rule: reject_with contains invalid characters."
+        cmd += f" reject-with={reject_with}"
 
     # Add optional parameters
     if src_address:
@@ -238,6 +243,7 @@ async def mikrotik_update_filter_rule(
     chain: Optional[str] = None,
     action: Optional[str] = None,
     jump_target: Optional[str] = None,
+    reject_with: Optional[str] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -292,6 +298,13 @@ async def mikrotik_update_filter_rule(
                 "change action to stop jumping."
             )
         updates.append(f'jump-target="{ros_quoted(jump_target)}"')
+    if reject_with is not None:
+        if reject_with == "":
+            updates.append("!reject-with")
+        else:
+            if any(c in reject_with for c in ('"', "'", '\n', '\r', ' ', '\t', ';', '$')):
+                return "Failed to update firewall filter rule: reject_with contains invalid characters."
+            updates.append(f"reject-with={reject_with}")
     if src_address is not None:
         if src_address == "":
             updates.append("!src-address")
