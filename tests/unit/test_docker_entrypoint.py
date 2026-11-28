@@ -14,4 +14,4 @@ SH = shutil.which("sh")
 def test_help_prints_the_usage_and_exits_zero():
     result = subprocess.run([SH, str(ENTRYPOINT), "--help"], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0
-    assert "Usage:" in result.stdout and "--inventory-file" in result.stdout
+    assert "Usage:" in result.stdout and "--inventory-file" in result.stdout and "--enabled-areas" in result.stdout

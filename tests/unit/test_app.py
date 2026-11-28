@@ -297,3 +297,49 @@ def test_sensitive_hiding_env_and_cli_omit_unsafe_tools(args):
     assert "download_file" not in tools
     assert "generate_wireguard_client_config" not in tools
     assert "list_devices" in tools
+
+
+def _enabled_areas_catalogue(*args, env=None):
+    script = """
+import asyncio
+import json
+import sys
+
+if sys.argv[1:]:
+    from mcp_mikrotik import config
+    from mcp_mikrotik.config import MikrotikConfig
+    config.mikrotik_config = MikrotikConfig(_cli_parse_args=True)
+
+from mcp_mikrotik.app import mcp
+print(json.dumps([tool.name for tool in asyncio.run(mcp.list_tools())]))
+"""
+    command = [sys.executable, "-c", script, *args]
+    repo_root = Path(__file__).parents[2]
+    env = {
+        key: value for key, value in (env or os.environ).items()
+        if not key.startswith("MIKROTIK_")
+    } | {
+        "PYTHONPATH": os.pathsep.join(
+            filter(None, (str(repo_root / "src"), os.environ.get("PYTHONPATH")))
+        ),
+    }
+    if not args:
+        env["MIKROTIK_ENABLED_AREAS"] = "devices,dns"
+    result = subprocess.run(command, check=True, capture_output=True, cwd=repo_root, env=env, text=True)
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize("args", [(), ("--enabled-areas", "devices,dns")])
+def test_enabled_areas_env_and_cli_filter_tools(args):
+    tools = _enabled_areas_catalogue(*args, env=os.environ.copy())
+    assert "list_devices" in tools
+    assert "get_dns_settings" in tools
+    assert "list_filter_rules" not in tools
+    assert "list_simple_queues" not in tools
+
+
+def test_enabled_areas_combines_with_read_only():
+    tools = _enabled_areas_catalogue("--enabled-areas", "dns", "--read-only", env=os.environ.copy())
+    assert "get_dns_settings" in tools
+    assert "create_dns_static" not in tools
+    assert "list_devices" not in tools

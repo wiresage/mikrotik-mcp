@@ -7,6 +7,7 @@ def test_config_defaults():
     assert cfg.username == "admin"
     assert cfg.read_only is False
     assert cfg.sensitive_hiding is False
+    assert cfg.enabled_areas == ""
     assert cfg.mcp.transport == "stdio"
     assert cfg.mcp.host == "0.0.0.0"
     assert cfg.mcp.port == 8000
@@ -22,6 +23,7 @@ def test_config_env_overrides(monkeypatch):
     monkeypatch.setenv("MIKROTIK_PASSWORD", "p")
     monkeypatch.setenv("MIKROTIK_READ_ONLY", "true")
     monkeypatch.setenv("MIKROTIK_SENSITIVE_HIDING", "true")
+    monkeypatch.setenv("MIKROTIK_ENABLED_AREAS", " Firewall , dns ")
     monkeypatch.setenv("MIKROTIK_MCP__TRANSPORT", "sse")
     monkeypatch.setenv("MIKROTIK_MCP__HOST", "127.0.0.1")
     monkeypatch.setenv("MIKROTIK_MCP__PORT", "9000")
@@ -34,6 +36,7 @@ def test_config_env_overrides(monkeypatch):
     assert cfg.password == "p"
     assert cfg.read_only is True
     assert cfg.sensitive_hiding is True
+    assert cfg.enabled_areas == "dns,firewall"
     assert cfg.mcp.transport == "sse"
     assert cfg.mcp.host == "127.0.0.1"
     assert cfg.mcp.port == 9000
@@ -145,3 +148,28 @@ def test_flat_ssh_agent_key_ignored_with_inventory_file():
         inventory_file="inventory.yml",
     )
     assert cfg.ssh_agent_key == "SHA256:abc"
+
+
+def test_config_rejects_unknown_enabled_areas():
+    import pytest
+    from pydantic import ValidationError
+
+    from mcp_mikrotik.config import MikrotikConfig
+
+    with pytest.raises(ValidationError, match="unknown area"):
+        MikrotikConfig(enabled_areas="dns,nonexistent")
+
+
+def test_available_areas_matches_scope_packages():
+    from pathlib import Path
+
+    import mcp_mikrotik.scope as scope_package
+    from mcp_mikrotik.config import AVAILABLE_AREAS
+
+    scope_dir = Path(scope_package.__file__).resolve().parent
+    packages = {
+        p.name
+        for p in scope_dir.iterdir()
+        if p.is_dir() and p.name != "_shared" and any(p.rglob("*.py"))
+    }
+    assert AVAILABLE_AREAS == packages

@@ -14,6 +14,33 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from .http_security import parse_allowed_ips
 
+AVAILABLE_AREAS = frozenset({
+    "devices",
+    "dhcp",
+    "dns",
+    "firewall",
+    "interfaces",
+    "ip",
+    "monitoring",
+    "queue",
+    "routing",
+    "system",
+    "users",
+    "vpn",
+})
+
+
+def parse_enabled_areas(value: str) -> frozenset[str]:
+    """Parse a comma-separated list of feature areas; empty means all areas."""
+    areas = [item.strip().lower() for item in value.split(",") if item.strip()]
+    unknown = sorted(set(areas) - AVAILABLE_AREAS)
+    if unknown:
+        valid = ", ".join(sorted(AVAILABLE_AREAS))
+        raise ValueError(
+            f"unknown area(s): {', '.join(unknown)}. Valid areas: {valid}"
+        )
+    return frozenset(areas)
+
 
 def _validate_ssh_agent_key(
     value: Optional[str], info: ValidationInfo
@@ -121,10 +148,18 @@ class MikrotikConfig(BaseSettings):
     ssh_agent_key: SSHAgentKeySelector = None
     read_only: bool = False
     sensitive_hiding: bool = False
+    # Comma-separated feature areas to expose (e.g. "firewall,dns,ip"). Empty exposes all areas.
+    enabled_areas: str = ""
     # Seconds a command may wait for the device before the call fails. Idle time on the SSH
     # channel, not a total: output that keeps arriving resets it. See mikrotik_ssh_client.
     command_timeout: float = 180.0
     mcp: McpServerSettings = McpServerSettings()
+
+    @field_validator("enabled_areas")
+    @classmethod
+    def _valid_enabled_areas(cls, value: str) -> str:
+        parsed = parse_enabled_areas(value)
+        return ",".join(sorted(parsed))
 
     @field_validator("command_timeout")
     @classmethod
