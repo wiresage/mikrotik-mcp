@@ -280,9 +280,11 @@ async def mikrotik_update_bridge_port(
     trusted: Optional[bool] = None,
     device: Optional[str] = None
 ) -> str:
-    """Updates per-port VLAN and STP/RSTP settings on a bridge port.
+    """Updates per-port VLAN, STP/RSTP and DHCP snooping settings on a bridge port.
 
     Notes:
+        trusted: DHCP snooping trust, DHCP server replies received on this port are
+            forwarded; only acts when the bridge has dhcp-snooping=yes
         interface: the port's interface name e.g. "ether2"; an interface can only
             belong to one bridge, so it uniquely identifies the bridge port
         pvid: VLAN ID assigned to untagged ingress traffic on this port
