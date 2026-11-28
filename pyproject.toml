@@ -7,7 +7,7 @@ name = "mcp-server-mikrotik"
 # Placeholder only: the real version is computed by GitVersion and injected
 # into this line by CI at release time (see .github/workflows/publish.yml).
 version = "0.0.0"
-description = "MCP server for MikroTik integration with Claude and other AI assistants"
+description = "MCP server for MikroTik RouterOS integration with AI assistants"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

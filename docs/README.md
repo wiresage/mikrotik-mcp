@@ -6,14 +6,16 @@ Complete documentation for MikroTik MCP.
 
 - **[Installation](getting-started/installation.md)** - Install MikroTik MCP
 - **[Testing](getting-started/testing.md)** - Run unit and integration tests
-- **[Context Length Optimization](getting-started/context-optimization.md)** - Reduce token usage for local LLMs
+- **[Context Length Optimization](getting-started/context-optimization.md)** - Reduce token usage across AI assistants and local LLMs
 
 ## Integrations
 
+- **[Antigravity](integrations/antigravity.md)** - Configure for Antigravity
 - **[Claude Code](integrations/claude-code.md)** - Configure for Claude Code
 - **[Claude Desktop](integrations/claude-desktop.md)** - Configure for Claude Desktop
+- **[Gemini CLI](integrations/gemini-cli.md)** - Configure for Gemini CLI
 - **[MCP Inspector](integrations/inspector.md)** - Interactive testing tool
-- **[MCPO](integrations/mcpo.md)** - REST API for ChatGPT and other platforms
+- **[MCPO](integrations/mcpo.md)** - REST API for OpenAI-compatible and other platforms
 
 ## API Reference
 

@@ -49,8 +49,10 @@ https://github.com/user-attachments/assets/185b2c39-8f55-4f26-a74c-2ac459ad38f5
 - **[Installation Guide](docs/getting-started/installation.md)** - Get started with MikroTik MCP
 - **[API Coverage](docs/api-coverage.md)** - Implemented and planned RouterOS features
 - **[Testing Guide](docs/getting-started/testing.md)** - Run unit and integration tests
+- **[Antigravity Integration](docs/integrations/antigravity.md)** - Configure for Antigravity
 - **[Claude Code Integration](docs/integrations/claude-code.md)** - Configure for Claude Code
 - **[Claude Desktop Integration](docs/integrations/claude-desktop.md)** - Configure for Claude Desktop
+- **[Gemini CLI Integration](docs/integrations/gemini-cli.md)** - Configure for Gemini CLI
 - **[MCP Inspector](docs/integrations/inspector.md)** - Interactive testing tool
 - **[Contributing Guide](CONTRIBUTING.md)** - Help improve MikroTik MCP
 - **[Articles](docs/articles/README.md)** - Learning resources and tutorials

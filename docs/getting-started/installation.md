@@ -11,6 +11,15 @@
 
 Most clients start the server themselves, so this is the only step you need.
 
+**Gemini CLI:**
+
+```bash
+gemini mcp add mikrotik uvx mcp-server-mikrotik \
+  -e MIKROTIK_HOST=192.168.88.1 \
+  -e MIKROTIK_USERNAME=admin \
+  -e MIKROTIK_PASSWORD=your_password
+```
+
 **Claude Code:**
 
 ```bash
@@ -26,7 +35,7 @@ claude mcp add --transport stdio mikrotik \
 > If the server then shows `Failed to connect` with error `-32022`, see
 > [Claude Code](../integrations/claude-code.md#troubleshooting).
 
-**Clients configured with JSON** (Claude Desktop, Cursor and others):
+**Clients configured with JSON** (Antigravity, Claude Desktop, Gemini CLI, Cursor and others):
 
 ```json
 {
@@ -141,6 +150,7 @@ tests and changing dependencies.
 | `--inventory-file` | Path to a YAML file holding the inventory | _(none)_ |
 | `--read-only` | Expose only tools that do not modify RouterOS or its file store | `false` |
 | `--sensitive-hiding` | Redact credentials and private key material from client-visible output | `false` |
+| `--enabled-areas` | Comma-separated feature areas to expose (e.g. `devices,firewall,dns,ip`); empty exposes all areas | _(empty; all)_ |
 | `--command-timeout` | Seconds a command may wait for the device before the call fails (`MIKROTIK_COMMAND_TIMEOUT`) | `180` |
 | `--mcp.transport` | Transport type: `stdio`, `sse`, `streamable-http` | `stdio` |
 | `--mcp.host` | HTTP server listen address | `0.0.0.0` |
@@ -261,6 +271,7 @@ In the examples below, substitute `ghcr.io/wiresage/mikrotik-mcp:latest` for
    | `MIKROTIK_PORT` | SSH port | `22` |
    | `MIKROTIK_READ_ONLY` | Set to `true` to expose only tools that do not modify RouterOS or its file store | `false` |
    | `MIKROTIK_SENSITIVE_HIDING` | Set to `true` to redact recognized credentials and private key material | `false` |
+   | `MIKROTIK_ENABLED_AREAS` | Comma-separated feature areas to expose (e.g. `devices,firewall,dns,ip`); empty exposes all areas | _(empty; all)_ |
    | `MIKROTIK_COMMAND_TIMEOUT` | Seconds a command may wait for the device before the call fails | `180` |
    | `MIKROTIK_INVENTORY` | Multiple devices, written inline in YAML (or its JSON subset). Takes precedence over `MIKROTIK_INVENTORY_FILE` and the flat single-device settings above. See [Inventory](../reference/devices/inventory.md). | _(empty)_ |
    | `MIKROTIK_INVENTORY_FILE` | Path **inside the container** to a YAML file holding the inventory — mount it as a volume | _(empty)_ |

@@ -5,8 +5,9 @@ MikroTik MCP ships **241 tools**. The `tools/list` answer a client receives is a
 token; tokenizers differ). That is more than the entire context window of many local
 LLMs (LM Studio, Ollama, etc.).
 
-Two things keep it smaller: every tool carries a short `title`, and descriptions stay
-at a sentence or two. For anything beyond that, `--read-only` is the lever.
+Two things keep it smaller by default: every tool carries a short `title`, and descriptions stay
+at a sentence or two. To shrink the tool catalogue further for any AI assistant or local LLM,
+use `--enabled-areas` (`MIKROTIK_ENABLED_AREAS`) and/or `--read-only` (`MIKROTIK_READ_ONLY`).
 
 ---
 
@@ -56,18 +57,29 @@ Any client following the MCP spec can read `tool.annotations.title` and show
 that short string in its tool list rather than the full description. If you
 are building an integration, prefer displaying the title in compact views.
 
-### Local LLMs with small context windows
+### Filtering by feature area (`--enabled-areas`)
+
+Start the server with `--enabled-areas` (or `MIKROTIK_ENABLED_AREAS`) to expose only the
+RouterOS feature areas your workflow needs:
+
+```bash
+uvx mcp-server-mikrotik --enabled-areas devices,firewall,dns,ip,system
+```
+
+Valid areas are: `devices`, `dhcp`, `dns`, `firewall`, `interfaces`, `ip`, `monitoring`,
+`queue`, `routing`, `system`, `users`, and `vpn`. Include `devices` when using a multi-device
+inventory or safe mode. Leaving the option empty exposes all areas.
+
+### Read-only mode (`--read-only`)
 
 Start the server with `--read-only` (or `MIKROTIK_READ_ONLY=true`). It exposes only the
 109 tools that change nothing on the router, and their `tools/list` answer is about
-91 KB, roughly 23 000 tokens, against about 57 000 for all 241 tools. See the
+91 KB, roughly 23 000 tokens, against about 57 000 for all 241 tools. It can be combined
+with `--enabled-areas` to narrow the catalogue even further. See the
 [CLI options](installation.md#cli-options).
 
 > `--read-only` limits the MCP tool catalogue only. Use a restricted RouterOS
 > account if the router itself must not be changed.
-
-There is no per-area switch: a deployment that needs a different subset has to
-use `--read-only` or filter the tool list in the client.
 
 ---
 
