@@ -3,6 +3,10 @@ name: PR demo
 # Every pull request that targets master gets one comment with a short GIF that shows what the change does, a title, a
 # one-line description and a #demonstration_<pr-title> tag. The comment is updated on every push.
 #
+# Provider-agnostic: calls any OpenAI-compatible Chat Completions endpoint (Google Gemini, OpenAI, OpenRouter, etc.)
+# configured via repository secret `LLM_API_KEY` and variables `LLM_API_BASE` + `LLM_MODEL`. If `LLM_API_KEY` or
+# `LLM_MODEL` is not configured, the workflow skips cleanly without failing the pull request.
+#
 # Safety, because this runs for pull requests from forks:
 #   * `pull_request_target` runs the workflow and the scripts from master. Nothing from the pull request is checked
 #     out or executed; its title, body and diff are only read through the API and handed to the model as text.
@@ -37,25 +41,37 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      generated: ${{ steps.check.outputs.configured }}
     steps:
+      - name: Check LLM configuration
+        id: check
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+        run: |
+          if [ -z "$LLM_API_KEY" ] || [ -z "$LLM_MODEL" ]; then
+            echo "Skipping PR demo: set secret LLM_API_KEY and variable LLM_MODEL (plus optional LLM_API_BASE) to enable."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # On pull_request_target this is master, never the pull request.
-      - uses: actions/checkout@v6
+      - if: steps.check.outputs.configured == 'true'
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-          package-manager-cache: false
-
-      - name: Install the tools
+      - if: steps.check.outputs.configured == 'true'
+        name: Install Pillow
         run: |
-          npm install --global @anthropic-ai/claude-code@2.1.325
           # Binary wheels only: the runner's Python (3.14) has no wheel for older Pillow and a source build needs libjpeg.
           python3 -m pip install --quiet --only-binary=:all: "pillow==12.0.0"
 
-      - name: Read the pull request (as data)
+      - if: steps.check.outputs.configured == 'true'
+        name: Read the pull request (as data)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -68,16 +84,21 @@ jobs:
           python3 scripts/pr_demo.py prompt pr.json pr.diff context.txt > prompt.txt
 
       # No tools, no GitHub token in this step: the model only sees the prompt (master's docs and code around the change, the
-      # pull request and its diff) and answers with text. It gets no file tools on purpose: they could read this step's environment.
-      - name: Ask for a storyboard
+      # pull request and its diff) and answers with text.
+      - if: steps.check.outputs.configured == 'true'
+        name: Ask for a storyboard
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: claude -p --tools "" --output-format text < prompt.txt > reply.txt
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_API_BASE: ${{ vars.LLM_API_BASE }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+        run: python3 scripts/pr_demo.py ask prompt.txt reply.txt
 
-      - name: Draw the GIF and write the comment
+      - if: steps.check.outputs.configured == 'true'
+        name: Draw the GIF and write the comment
         run: python3 scripts/pr_demo.py render pr.json reply.txt demo.gif comment.md
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.check.outputs.configured == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-demo
           path: |
@@ -88,6 +109,7 @@ jobs:
 
   publish:
     needs: draw
+    if: needs.draw.outputs.generated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

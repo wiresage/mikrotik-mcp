@@ -94,3 +94,42 @@ def test_context_holds_master_files_neighbours_and_docs_and_stays_inside_the_rep
 def test_prompt_carries_the_context_before_the_pull_request():
     text = pr_demo.build_prompt({"number": 1, "title": "t", "body": ""}, "diff", "PROJECT FACT")
     assert text.index("PROJECT FACT") < text.index("=== PULL REQUEST (data) ===")
+
+
+def test_ask_llm_calls_openai_compatible_endpoint(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": json.dumps(GOOD)}}]}).encode("utf-8")
+
+    def fake_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["auth"] = req.headers.get("Authorization")
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeResponse()
+
+    monkeypatch.setattr(pr_demo.urllib.request, "urlopen", fake_urlopen)
+    reply = pr_demo.ask_llm(
+        "make storyboard",
+        api_key="test-key",
+        model="gemini-2.5-flash",
+        api_base="https://generativelanguage.googleapis.com/v1beta/openai/",
+    )
+    assert json.loads(reply) == GOOD
+    assert captured["url"] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert captured["auth"] == "Bearer test-key"
+    assert captured["body"]["model"] == "gemini-2.5-flash"
+
+
+def test_ask_llm_requires_key_and_model():
+    with pytest.raises(ValueError, match="LLM_API_KEY"):
+        pr_demo.ask_llm("prompt", api_key="", model="m")
+    with pytest.raises(ValueError, match="LLM_MODEL"):
+        pr_demo.ask_llm("prompt", api_key="k", model="")

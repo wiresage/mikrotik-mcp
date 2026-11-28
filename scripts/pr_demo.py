@@ -3,6 +3,7 @@
 
     python scripts/pr_demo.py context . <changed files...>       > context.txt  # master's code and docs around the change
     python scripts/pr_demo.py prompt  pr.json pr.diff context.txt > prompt.txt   # what the model is asked
+    python scripts/pr_demo.py ask     prompt.txt reply.txt                       # call any OpenAI-compatible LLM API
     python scripts/pr_demo.py render  pr.json reply.txt demo.gif comment.md     # storyboard -> GIF + comment
 
 The model only returns a storyboard (JSON). It never touches the GIF, the comment or the repository: this script validates
@@ -13,9 +14,13 @@ the storyboard strictly (types, counts, lengths) and draws every pixel itself, a
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+import urllib.request
 from pathlib import Path
+
+DEFAULT_LLM_API_BASE = "https://api.openai.com/v1"
 
 MARKER = "<!-- pr-demo -->"
 GIF_URL_PLACEHOLDER = "{{GIF_URL}}"
@@ -222,6 +227,40 @@ def comment(pr: dict, storyboard: dict) -> str:
     )
 
 
+def ask_llm(prompt: str, api_key: str, model: str, api_base: str = DEFAULT_LLM_API_BASE, timeout: int = 120) -> str:
+    """Call any OpenAI-compatible `/chat/completions` endpoint with no tools and return the text reply."""
+    if not api_key:
+        raise ValueError("LLM_API_KEY is required")
+    if not model:
+        raise ValueError("LLM_MODEL is required")
+    url = api_base.rstrip("/") + "/chat/completions"
+    payload = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    choices = data.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        raise ValueError("LLM response contained no choices")
+    content = (choices[0].get("message") or {}).get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("LLM response contained no text content")
+    return content
+
+
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if len(argv) >= 3 and argv[1] == "context":  # context <repo root> <changed file>...
@@ -231,6 +270,16 @@ def main(argv: list[str]) -> int:
         pr = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
         context = Path(argv[4]).read_text(encoding="utf-8", errors="replace") if len(argv) > 4 else ""
         print(build_prompt(pr, Path(argv[3]).read_text(encoding="utf-8", errors="replace"), context))
+        return 0
+    if len(argv) >= 4 and argv[1] == "ask":  # ask prompt.txt reply.txt
+        prompt_text = Path(argv[2]).read_text(encoding="utf-8", errors="replace")
+        reply = ask_llm(
+            prompt_text,
+            api_key=os.environ.get("LLM_API_KEY", "").strip(),
+            model=os.environ.get("LLM_MODEL", "").strip(),
+            api_base=os.environ.get("LLM_API_BASE", "").strip() or DEFAULT_LLM_API_BASE,
+        )
+        Path(argv[3]).write_text(reply, encoding="utf-8")
         return 0
     if len(argv) >= 6 and argv[1] == "render":
         pr = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
