@@ -69,12 +69,19 @@ Lists bridge ports, including each port's PVID.
   ```
 
 ## `update_bridge_port`
-Updates per-port VLAN settings (PVID, frame types, ingress filtering) on a bridge port.
+Updates per-port VLAN and STP/RSTP settings on a bridge port.
 - Parameters:
   - `interface` (required): Port's interface name
   - `pvid` (optional): VLAN ID for untagged ingress traffic (1-4094)
   - `frame_types` (optional): admit-all, admit-only-untagged-and-priority-tagged, or admit-only-vlan-tagged
   - `ingress_filtering` (optional): Drop frames for VLANs the port is not a member of
+  - `path_cost` (optional): External STP/RSTP path cost (1-200000000)
+  - `internal_path_cost` (optional): Internal MSTP/RSTP path cost (1-200000000)
+  - `edge` (optional): Edge port mode (`auto`, `no`, `no-discover`, `yes`, `yes-discover`)
+  - `point_to_point` (optional): Point-to-point link mode (`auto`, `no`, `yes`)
+  - `restricted_tcn` (optional): Ignore received topology change notifications (yes/no)
+  - `bpdu_guard` (optional): Disable port if BPDU is received (yes/no)
+  - `trusted` (optional): Trust DHCP/RA/ARP packets on this port (yes/no)
 - Example:
   ```
   update_bridge_port(interface="ether3", pvid=10, frame_types="admit-only-untagged-and-priority-tagged")

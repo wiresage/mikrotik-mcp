@@ -662,8 +662,10 @@ menus:
     title: Bridge ports
     section: Interfaces
     notes: >-
-      Listing and the VLAN settings (pvid, frame-types, ingress-filtering) are
-      exposed; adding and removing ports is not.
+      Listing and per-port VLAN and STP/RSTP settings (pvid, frame-types,
+      ingress-filtering, path-cost, internal-path-cost, edge, point-to-point,
+      restricted-tcn, bpdu-guard, trusted) are exposed; adding and removing
+      ports is not.
     commands:
       add:
         status: planned
@@ -674,7 +676,7 @@ menus:
       set:
         status: implemented
         tools: [update_bridge_port]
-        params: [pvid, frame-types, ingress-filtering]
+        params: [pvid, frame-types, ingress-filtering, path-cost, internal-path-cost, edge, point-to-point, restricted-tcn, bpdu-guard, trusted]
       remove:
         status: planned
 
