@@ -111,7 +111,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `set` — `update_bridge_vlan`
   - [x] `remove` — `remove_bridge_vlan`
 - [ ] **Bridge ports** (`/interface/bridge/port`)
-  - Listing and the VLAN settings (pvid, frame-types, ingress-filtering) are exposed; adding and removing ports is not.
+  - Listing and per-port VLAN and STP/RSTP settings (pvid, frame-types, ingress-filtering, path-cost, internal-path-cost, edge, point-to-point, restricted-tcn, bpdu-guard, trusted) are exposed; adding and removing ports is not.
   - [ ] `add` — not implemented
   - [x] `print` — `list_bridge_ports`
   - [x] `set` — `update_bridge_port`

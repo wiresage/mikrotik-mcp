@@ -271,9 +271,16 @@ async def mikrotik_update_bridge_port(
     pvid: Optional[Annotated[int, Field(ge=1, le=4094)]] = None,
     frame_types: Optional[Literal["admit-all", "admit-only-untagged-and-priority-tagged", "admit-only-vlan-tagged"]] = None,
     ingress_filtering: Optional[bool] = None,
+    path_cost: Optional[Annotated[int, Field(ge=1, le=200000000)]] = None,
+    internal_path_cost: Optional[Annotated[int, Field(ge=1, le=200000000)]] = None,
+    edge: Optional[Literal["auto", "no", "no-discover", "yes", "yes-discover"]] = None,
+    point_to_point: Optional[Literal["auto", "no", "yes"]] = None,
+    restricted_tcn: Optional[bool] = None,
+    bpdu_guard: Optional[bool] = None,
+    trusted: Optional[bool] = None,
     device: Optional[str] = None
 ) -> str:
-    """Updates per-port VLAN settings (PVID, frame types, ingress filtering) on a bridge port.
+    """Updates per-port VLAN and STP/RSTP settings on a bridge port.
 
     Notes:
         interface: the port's interface name e.g. "ether2"; an interface can only
@@ -290,6 +297,20 @@ async def mikrotik_update_bridge_port(
         updates.append(f"frame-types={frame_types}")
     if ingress_filtering is not None:
         updates.append(f'ingress-filtering={"yes" if ingress_filtering else "no"}')
+    if path_cost is not None:
+        updates.append(f"path-cost={path_cost}")
+    if internal_path_cost is not None:
+        updates.append(f"internal-path-cost={internal_path_cost}")
+    if edge:
+        updates.append(f"edge={edge}")
+    if point_to_point:
+        updates.append(f"point-to-point={point_to_point}")
+    if restricted_tcn is not None:
+        updates.append(f'restricted-tcn={"yes" if restricted_tcn else "no"}')
+    if bpdu_guard is not None:
+        updates.append(f'bpdu-guard={"yes" if bpdu_guard else "no"}')
+    if trusted is not None:
+        updates.append(f'trusted={"yes" if trusted else "no"}')
 
     if not updates:
         return "No updates specified."
