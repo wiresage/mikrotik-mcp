@@ -304,10 +304,11 @@ menus:
     title: Wi-Fi 6/7
     section: Interfaces
     notes: >-
-      create_wireless_interface advertises mode, band, channel-width and
-      security-profile, but the v7 /interface/wifi branch only applies name,
-      ssid, disabled and comment. CAPsMAN, provisioning and the security
-      profile menus are planned but not exposed. The remaining v7 properties
+      create_wireless_interface adds a virtual AP on a radio (master-interface)
+      with name, ssid, security profile, disabled and comment; the legacy-only
+      mode, frequency, band and channel-width are refused on this branch.
+      Security profiles and the access list have their own menus below.
+      CAPsMAN and provisioning are planned but not exposed. The remaining v7 properties
       (configuration.*, security.*, channel.*, aaa.*, datapath.*,
       interworking.*, steering.*, test.*) are recorded as accepted_gaps on
       add; the same omissions apply to set.
@@ -315,7 +316,7 @@ menus:
       add:
         status: partial
         tools: [create_wireless_interface]
-        params: [name, configuration.ssid, disabled, comment]
+        params: [name, master-interface, configuration.ssid, security, disabled, comment]
         accepted_gaps:
           - aaa
           - aaa.called-format
@@ -407,12 +408,10 @@ menus:
           - interworking.wan-uplink-load
           - l2mtu
           - mac-address
-          - master-interface
           - mld-interface
           - mld-name
           - mtu
           - radio-mac
-          - security
           - security.beacon-protection
           - security.connect-group
           - security.connect-priority
@@ -458,16 +457,16 @@ menus:
           - test.dfs.ignore-radar
           - test.sigmadut-extra-params
           - test.sigmadut-params
-        notes: mode, band, channel-width and security-profile are ignored on /interface/wifi.
+        notes: Channel, country and datapath settings are not exposed; legacy-only mode, frequency, band and channel-width are refused.
       print:
         status: implemented
         tools: [list_wireless_interfaces, get_wireless_interface]
         params: [name, disabled, running]
       set:
         status: partial
-        tools: [update_wireless_interface, set_wireless_passphrase]
-        params: [name, configuration.ssid, disabled, comment, security.passphrase, security.authentication-types]
-        notes: Only SSID, enabled state, comment and the passphrase are exposed.
+        tools: [update_wireless_interface, set_wireless_passphrase, set_wireless_security_profile]
+        params: [name, configuration.ssid, disabled, comment, security, security.passphrase, security.authentication-types]
+        notes: Only SSID, enabled state, comment, the passphrase and the security profile are exposed.
       remove:
         status: implemented
         tools: [remove_wireless_interface]
@@ -553,42 +552,32 @@ menus:
   /interface/wireless/security-profiles:
     title: Legacy wireless security profiles
     section: Interfaces
-    notes: These tools are stubs on RouterOS v7; they return "not supported" instead of configuring a profile.
+    notes: >-
+      Not implemented on the legacy menu. The tools named after it work on
+      /interface/wifi/security (RouterOS 7) and answer legacy devices with an error.
     commands:
       add:
-        status: legacy
-        tools: [create_wireless_security_profile]
-        params: [name]
+        status: planned
       print:
-        status: legacy
-        tools: [list_wireless_security_profiles, get_wireless_security_profile]
-        params: [name]
+        status: planned
       set:
-        status: legacy
-        tools: [set_wireless_security_profile]
-        params: [name]
+        status: planned
       remove:
-        status: legacy
-        tools: [remove_wireless_security_profile]
-        params: [name]
+        status: planned
 
   /interface/wireless/access-list:
     title: Legacy wireless access list
     section: Interfaces
-    notes: These tools are stubs on RouterOS v7; they return "not supported" instead of changing the access list.
+    notes: >-
+      Not implemented on the legacy menu. The tools named after it work on
+      /interface/wifi/access-list (RouterOS 7) and answer legacy devices with an error.
     commands:
       add:
-        status: legacy
-        tools: [create_wireless_access_list]
-        params: [interface, mac-address, action, comment]
+        status: planned
       print:
-        status: legacy
-        tools: [list_wireless_access_list]
-        params: [interface, action]
+        status: planned
       remove:
-        status: legacy
-        tools: [remove_wireless_access_list_entry]
-        params: [mac-address]
+        status: planned
 
   /interface/ethernet/poe:
     title: PoE
@@ -2246,16 +2235,21 @@ menus:
   /interface/wifi/access-list:
     title: Wi-Fi access list
     section: Interfaces
-    notes: Not implemented. Wi-Fi access-list management is not exposed.
+    notes: Rules can be added, listed and removed; changing a rule is not exposed.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_wireless_access_list]
+        params: [mac-address, action, interface, comment]
       print:
-        status: planned
+        status: implemented
+        tools: [list_wireless_access_list]
       set:
         status: planned
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_wireless_access_list_entry]
+        params: [.id]
 
   /interface/wifi/cap:
     title: Wi-Fi CAP
@@ -2380,16 +2374,22 @@ menus:
   /interface/wifi/security:
     title: Wi-Fi security
     section: Interfaces
-    notes: Not implemented. Wi-Fi security profiles are not exposed.
+    notes: Profiles can be created, listed, assigned and removed; changing an existing profile is not exposed. Passphrases are never printed.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_wireless_security_profile]
+        params: [name, authentication-types, passphrase, comment]
       print:
-        status: planned
+        status: implemented
+        tools: [list_wireless_security_profiles, get_wireless_security_profile]
+        params: [name]
       set:
         status: planned
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_wireless_security_profile]
+        params: [name]
 
   /interface/wifi/steering:
     title: Wi-Fi steering

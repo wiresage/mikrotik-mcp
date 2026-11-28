@@ -91,9 +91,17 @@ async def mikrotik_create_wireless_interface(
         band: Optional[Literal["2ghz-b", "2ghz-b/g", "2ghz-b/g/n", "5ghz-a", "5ghz-a/n", "5ghz-a/n/ac", "2ghz-g", "2ghz-n", "5ghz-n", "5ghz-ac"]] = None,
         channel_width: Optional[Literal["20mhz", "40mhz", "80mhz", "160mhz", "20/40mhz-eC", "20/40mhz-Ce"]] = None,
         security_profile: Optional[str] = None,
+        master_interface: Optional[str] = None,
         device: Optional[str] = None,
 ) -> str:
-    """Creates a wireless interface on the MikroTik device (auto-detects RouterOS v6/v7 syntax)."""
+    """Creates a wireless interface on the MikroTik device (auto-detects RouterOS v6/v7 syntax).
+
+    Notes:
+        RouterOS 7 (/interface wifi): creates a virtual AP on master_interface (required, e.g. "wifi1");
+            security_profile names a profile from create_wireless_security_profile; mode, frequency,
+            band and channel_width apply to legacy wireless only and are refused here.
+        Legacy wireless: radio_name is required.
+    """
     await ctx.info(f"Creating wireless interface: name={name}, ssid={ssid}")
 
     # Detect wireless interface type
@@ -103,23 +111,28 @@ async def mikrotik_create_wireless_interface(
         return "Error: No wireless interface support detected on this device."
 
     # Build the command based on interface type
-    if interface_type == "/interface wifi":
-        # RouterOS v7.x newest wifi syntax - simplified
-        cmd = f"{interface_type} add name={name}"
-
+    if interface_type in ("/interface wifi", "/interface wifiwave2"):
+        # RouterOS 7: an added interface is a virtual AP on a radio (RouterOS demands master-interface,
+        # radio-mac or mld-name), the SSID lives under configuration.* and the security profile is `security`.
+        # A plain `ssid=` is "bad parameter ssid" (issue #255).
+        legacy_only = [n for n, v in (("mode", mode), ("frequency", frequency), ("band", band),
+                                      ("channel_width", channel_width)) if v]
+        if legacy_only:
+            return (
+                f"Error: {', '.join(legacy_only)} only apply to legacy wireless; on {interface_type} "
+                "the radio's channel settings are not set by this tool."
+            )
+        if not master_interface:
+            return (
+                f"Error: master_interface is required on {interface_type}: name the radio interface "
+                "the new virtual AP runs on (e.g. 'wifi1'); list_wireless_interfaces shows them."
+            )
+        cmd = (f'{interface_type} add name="{ros_quoted(name)}" '
+               f'master-interface="{ros_quoted(master_interface)}"')
         if ssid:
-            cmd += f' ssid="{ros_quoted(ssid)}"'
-        if disabled:
-            cmd += " disabled=yes"
-        if comment:
-            cmd += f' comment="{ros_quoted(comment)}"'
-
-    elif interface_type == "/interface wifiwave2":
-        # RouterOS v7.x wifiwave2 syntax
-        cmd = f"{interface_type} add name={name}"
-
-        if ssid:
-            cmd += f' ssid="{ros_quoted(ssid)}"'
+            cmd += f' configuration.ssid="{ros_quoted(ssid)}"'
+        if security_profile:
+            cmd += f' security="{ros_quoted(security_profile)}"'
         if disabled:
             cmd += " disabled=yes"
         if comment:
@@ -153,8 +166,11 @@ async def mikrotik_create_wireless_interface(
     if refused(result):
         return f"Failed to create wireless interface: {result.strip()}"
 
+    if await is_missing(interface_type, f'name="{ros_quoted(name)}"', ctx, device, execute_mikrotik_command):
+        return f"Failed to create wireless interface: the device reported no error but '{name}' does not exist."
+
     # Get the created interface details
-    details_cmd = f'{interface_type} print detail where name="{name}"'
+    details_cmd = f'{interface_type} print detail where name="{ros_quoted(name)}"'
     details = await execute_mikrotik_command(details_cmd, ctx, device=device)
 
     return f"Wireless interface created successfully using {interface_type}:\n\n{details}"
@@ -553,77 +569,215 @@ For legacy systems:
     return report
 
 
-# Legacy compatibility functions (simplified versions for older RouterOS)
-@mcp.tool(name="create_wireless_security_profile", annotations=annotate(WRITE, "Create Wireless Security Profile"))
-async def mikrotik_create_wireless_security_profile(ctx: Context, name: str, device: Optional[str] = None) -> str:
-    """Legacy function - not supported in RouterOS v7.x"""
+# Security profiles and the access list. RouterOS 7 keeps them in /interface wifi security and
+# /interface wifi access-list. The legacy /interface wireless package (RouterOS 6, and RouterOS 7 boards
+# that still run it) has its own menus, which these tools do not handle yet: they say so instead of
+# pretending. Issue #255: these tools used to be stubs that told RouterOS 7 users security profiles
+# and access lists did not exist there.
+_V7_MENUS = ("/interface wifi", "/interface wifiwave2")
+_AUTH_TYPES = ("wpa-psk", "wpa2-psk", "wpa3-psk", "owe", "wpa-eap", "wpa2-eap", "wpa3-eap", "wpa3-eap-192")
+AuthType = Literal["wpa-psk", "wpa2-psk", "wpa3-psk", "owe", "wpa-eap", "wpa2-eap", "wpa3-eap", "wpa3-eap-192"]
+_MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+_ITEM_ID_RE = re.compile(r"^\*[0-9A-Fa-f]+$")
+# never print the passphrase: list and read with an explicit property list
+_SEC_PROPS = "proplist=name,authentication-types,comment"
+
+
+async def _v7_menu(ctx: Context, device: Optional[str], what: str) -> tuple[Optional[str], Optional[str]]:
+    """The RouterOS 7 Wi-Fi menu, or an error text for routers without one."""
     interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Security profiles are not used in RouterOS v7.x. Configure security directly on the wireless interface."
-    return "Legacy security profile creation not implemented in this version."
+    if not interface_type:
+        return None, "Error: No wireless interface support detected on this device."
+    if interface_type not in _V7_MENUS:
+        return None, (
+            f"Error: {what} is only supported on the RouterOS 7 Wi-Fi menu (/interface wifi); this device "
+            f"uses {interface_type}. Configure it there under security-profiles or access-list."
+        )
+    return interface_type, None
+
+
+def _auth_types_error(value: str) -> Optional[str]:
+    unknown = [t for t in value.split(",") if t not in _AUTH_TYPES]
+    if unknown or not value:
+        return f"Error: unknown authentication type(s) {unknown or [value]}; use a comma list of {', '.join(_AUTH_TYPES)}."
+    return None
+
+
+@mcp.tool(name="create_wireless_security_profile", annotations=annotate(WRITE, "Create Wireless Security Profile"))
+async def mikrotik_create_wireless_security_profile(
+        ctx: Context,
+        name: str,
+        authentication_types: Optional[List[AuthType]] = None,
+        passphrase: Optional[str] = None,
+        comment: Optional[str] = None,
+        device: Optional[str] = None,
+) -> str:
+    """Creates a RouterOS 7 Wi-Fi security profile (/interface wifi security) that interfaces can use.
+
+    Notes:
+        Assign it with set_wireless_security_profile; the passphrase is never printed back.
+    """
+    await ctx.info(f"Creating wireless security profile: {name}")
+    if passphrase is not None and not _PSK_MIN <= len(passphrase) <= _PSK_MAX:
+        return f"Error: passphrase must be {_PSK_MIN}-{_PSK_MAX} characters for WPA-PSK (got {len(passphrase)})."
+    menu, error = await _v7_menu(ctx, device, "creating a security profile")
+    if error:
+        return error
+    sec = f"{menu} security"
+    where = f'name="{ros_quoted(name)}"'
+    # a duplicate name is refused by RouterOS itself ("must use unique name")
+    cmd = f'{sec} add name="{ros_quoted(name)}"'
+    if authentication_types:
+        cmd += f" authentication-types={','.join(authentication_types)}"
+    if passphrase is not None:
+        cmd += f' passphrase="{ros_quoted(passphrase)}"'
+    if comment:
+        cmd += f' comment="{ros_quoted(comment)}"'
+    redact = [ros_quoted(passphrase), passphrase] if passphrase else None
+    result = await execute_mikrotik_command(cmd, ctx, device=device, redact=redact)
+    if refused(result):
+        detail = result.strip().replace(passphrase, "***") if passphrase else result.strip()
+        return f"Failed to create security profile: {detail}"
+    if await is_missing(sec, where, ctx, device, execute_mikrotik_command):
+        return f"Failed to create security profile: the device reported no error but '{name}' does not exist."
+    details = await execute_mikrotik_command(f"{sec} print detail {_SEC_PROPS} where {where}", ctx, device=device)
+    return f"Security profile created successfully:\n\n{details}"
 
 
 @mcp.tool(name="list_wireless_security_profiles", annotations=annotate(READ, "List Wireless Security Profiles"))
 async def mikrotik_list_wireless_security_profiles(ctx: Context, device: Optional[str] = None) -> str:
-    """Legacy function - not supported in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Security profiles are not used in RouterOS v7.x. Security is configured directly on wireless interfaces."
-    return "Legacy security profile listing not implemented in this version."
+    """Lists RouterOS 7 Wi-Fi security profiles (passphrases are not shown)."""
+    menu, error = await _v7_menu(ctx, device, "listing security profiles")
+    if error:
+        return error
+    result = await execute_mikrotik_command(f"{menu} security print detail {_SEC_PROPS}", ctx, device=device)
+    if not has_item_rows(result):
+        return "No wireless security profiles found."
+    return f"WIRELESS SECURITY PROFILES:\n\n{result}"
 
 
 @mcp.tool(name="get_wireless_security_profile", annotations=annotate(READ, "Get Wireless Security Profile"))
 async def mikrotik_get_wireless_security_profile(ctx: Context, name: str, device: Optional[str] = None) -> str:
-    """Legacy function - not supported in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Security profiles are not used in RouterOS v7.x. Check security configuration on wireless interfaces directly."
-    return "Legacy security profile details not implemented in this version."
+    """Shows one RouterOS 7 Wi-Fi security profile (the passphrase is not shown)."""
+    menu, error = await _v7_menu(ctx, device, "reading a security profile")
+    if error:
+        return error
+    where = f'name="{ros_quoted(name)}"'
+    if await is_missing(f"{menu} security", where, ctx, device, execute_mikrotik_command):
+        return f"Security profile '{name}' not found."
+    result = await execute_mikrotik_command(f"{menu} security print detail {_SEC_PROPS} where {where}", ctx, device=device)
+    return f"WIRELESS SECURITY PROFILE:\n\n{result}"
 
 
 @mcp.tool(name="remove_wireless_security_profile", annotations=annotate(DESTRUCTIVE, "Remove Wireless Security Profile"))
 async def mikrotik_remove_wireless_security_profile(ctx: Context, name: str, device: Optional[str] = None) -> str:
-    """Legacy function - not supported in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Security profiles are not used in RouterOS v7.x. Security is configured directly on wireless interfaces."
-    return "Legacy security profile removal not implemented in this version."
+    """Removes a RouterOS 7 Wi-Fi security profile."""
+    menu, error = await _v7_menu(ctx, device, "removing a security profile")
+    if error:
+        return error
+    sec = f"{menu} security"
+    where = f'name="{ros_quoted(name)}"'
+    if await is_missing(sec, where, ctx, device, execute_mikrotik_command):
+        return f"Security profile '{name}' not found."
+    result = await execute_mikrotik_command(f"{sec} remove [find {where}]", ctx, device=device)
+    if refused(result):
+        return f"Failed to remove security profile: {result.strip()}"
+    if not await is_missing(sec, where, ctx, device, execute_mikrotik_command):
+        return f"Failed to remove security profile: the device reported no error but '{name}' is still there."
+    return f"Security profile '{name}' removed successfully."
 
 
 @mcp.tool(name="set_wireless_security_profile", annotations=annotate(WRITE, "Set Wireless Security Profile"))
-async def mikrotik_set_wireless_security_profile(ctx: Context, interface_name: str, security_profile: str, device: Optional[str] = None) -> str:
-    """Legacy function - not supported in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Security profiles are not used in RouterOS v7.x. Configure security directly on the wireless interface."
-    return "Legacy security profile setting not implemented in this version."
+async def mikrotik_set_wireless_security_profile(
+        ctx: Context, interface_name: str, security_profile: str, device: Optional[str] = None
+) -> str:
+    """Assigns a RouterOS 7 Wi-Fi security profile to a wireless interface."""
+    menu, error = await _v7_menu(ctx, device, "assigning a security profile")
+    if error:
+        return error
+    iface = f'name="{ros_quoted(interface_name)}"'
+    profile = ros_quoted(security_profile)
+    if await is_missing(menu, iface, ctx, device, execute_mikrotik_command):
+        return f"Wireless interface '{interface_name}' not found."
+    if await is_missing(f"{menu} security", f'name="{profile}"', ctx, device, execute_mikrotik_command):
+        return f"Security profile '{security_profile}' not found."
+    result = await execute_mikrotik_command(f'{menu} set [find {iface}] security="{profile}"', ctx, device=device)
+    if refused(result):
+        return f"Failed to set security profile: {result.strip()}"
+    if await is_missing(menu, f'{iface} security="{profile}"', ctx, device, execute_mikrotik_command):
+        return (
+            "Failed to set security profile: the device reported no error but "
+            f"'{interface_name}' does not use '{security_profile}'."
+        )
+    return f"Security profile '{security_profile}' assigned to '{interface_name}'."
 
 
 @mcp.tool(name="create_wireless_access_list", annotations=annotate(WRITE, "Create Wireless Access List"))
-async def mikrotik_create_wireless_access_list(ctx: Context, device: Optional[str] = None) -> str:
-    """Legacy function - different in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Access lists are configured differently in RouterOS v7.x. Use firewall rules or other access control methods."
-    return "Legacy access list creation not implemented in this version."
+async def mikrotik_create_wireless_access_list(
+        ctx: Context,
+        mac_address: Optional[str] = None,
+        action: Literal["accept", "reject"] = "accept",
+        interface: Optional[str] = None,
+        comment: Optional[str] = None,
+        device: Optional[str] = None,
+) -> str:
+    """Adds a RouterOS 7 Wi-Fi access-list rule (/interface wifi access-list) that accepts or rejects clients.
+
+    Notes:
+        A rule with neither mac_address nor interface matches every client.
+    """
+    if mac_address is not None and not _MAC_RE.match(mac_address):
+        return f"Error: mac_address must look like AA:BB:CC:DD:EE:FF (got '{mac_address}')."
+    menu, error = await _v7_menu(ctx, device, "the access list")
+    if error:
+        return error
+    cmd = f"{menu} access-list add action={action}"
+    if mac_address:
+        cmd += f" mac-address={mac_address}"
+    if interface:
+        cmd += f' interface="{ros_quoted(interface)}"'
+    if comment:
+        cmd += f' comment="{ros_quoted(comment)}"'
+    # :put [add] prints the new item's id; anything else is RouterOS refusing the rule
+    result = (await execute_mikrotik_command(f":put [{cmd}]", ctx, device=device)).strip()
+    if not _ITEM_ID_RE.match(result):
+        return f"Failed to create access-list rule: {result or 'the device returned no id'}"
+    details = await execute_mikrotik_command(f"{menu} access-list print detail where .id={result}", ctx, device=device)
+    return f"Access-list rule {result} created successfully:\n\n{details}"
 
 
 @mcp.tool(name="list_wireless_access_list", annotations=annotate(READ, "List Wireless Access List"))
 async def mikrotik_list_wireless_access_list(ctx: Context, device: Optional[str] = None) -> str:
-    """Legacy function - different in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Access lists are configured differently in RouterOS v7.x. Check firewall rules or other access control configurations."
-    return "Legacy access list listing not implemented in this version."
+    """Lists RouterOS 7 Wi-Fi access-list rules, with the ids remove_wireless_access_list_entry takes."""
+    menu, error = await _v7_menu(ctx, device, "the access list")
+    if error:
+        return error
+    result = await execute_mikrotik_command(
+        f':foreach i in=[{menu} access-list find] do={{:put ("id=" . $i)}}; {menu} access-list print detail',
+        ctx, device=device,
+    )
+    if not has_item_rows(result):
+        return "No wireless access-list rules found."
+    return f"WIRELESS ACCESS LIST:\n\n{result}"
 
 
 @mcp.tool(name="remove_wireless_access_list_entry", annotations=annotate(DESTRUCTIVE, "Remove Wireless Access List Entry"))
 async def mikrotik_remove_wireless_access_list_entry(ctx: Context, entry_id: str, device: Optional[str] = None) -> str:
-    """Legacy function - different in RouterOS v7.x"""
-    interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
-    if interface_type in ["/interface wifi", "/interface wifiwave2"]:
-        return "Access lists are configured differently in RouterOS v7.x."
-    return "Legacy access list removal not implemented in this version."
+    """Removes a RouterOS 7 Wi-Fi access-list rule by its id (e.g. "*1")."""
+    if not _ITEM_ID_RE.match(entry_id):
+        return f"Error: entry_id must be an item id like '*1' (got '{entry_id}')."
+    menu, error = await _v7_menu(ctx, device, "the access list")
+    if error:
+        return error
+    acl = f"{menu} access-list"
+    if await is_missing(acl, f".id={entry_id}", ctx, device, execute_mikrotik_command):
+        return f"Access-list rule '{entry_id}' not found."
+    result = await execute_mikrotik_command(f"{acl} remove {entry_id}", ctx, device=device)
+    if refused(result):
+        return f"Failed to remove access-list rule: {result.strip()}"
+    if not await is_missing(acl, f".id={entry_id}", ctx, device, execute_mikrotik_command):
+        return f"Failed to remove access-list rule: the device reported no error but '{entry_id}' is still there."
+    return f"Access-list rule '{entry_id}' removed successfully."
 
 
 @mcp.tool(name="update_wireless_interface", annotations=annotate(WRITE_IDEMPOTENT, "Update Wireless Interface"))
@@ -713,6 +867,9 @@ async def mikrotik_set_wireless_passphrase(
             f"Passphrase must be {_PSK_MIN}-{_PSK_MAX} characters for WPA-PSK "
             f"(got {len(passphrase)})."
         )
+    # the value lands unquoted on the command line: only known types, or a ';' could start a second command
+    if authentication_types is not None and (bad := _auth_types_error(authentication_types)):
+        return bad
 
     # Detect wireless interface type
     interface_type = await mikrotik_detect_wireless_interface_type(ctx, device=device)
