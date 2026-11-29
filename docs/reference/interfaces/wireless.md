@@ -12,6 +12,9 @@ menus your device has and translate automatically; run
 > `set_wireless_security_profile`. The security-profile and access-list tools
 > work on RouterOS 7 only; on the legacy `/interface wireless` menu they answer
 > with an error and change nothing.
+>
+> CAPsMAN (one controller configuring several access points), configuration
+> profiles and provisioning rules have their own page: [CAPsMAN](capsman.md).
 
 ## `check_wireless_support`
 
@@ -81,15 +84,22 @@ Gets detailed information about one wireless interface.
 ## `update_wireless_interface`
 
 Updates an existing wireless interface's name, SSID, enabled state or
-comment.
+comment, and on RouterOS 7 the configuration profile it uses and who
+configures it.
 
 - Parameters:
   - `name` (required): the interface to update
   - `new_name`, `ssid`, `disabled`, `comment` (optional)
+  - On RouterOS 7 (`/interface wifi`) only: `configuration`, a profile from
+    `create_wifi_configuration`, and `configuration_manager`: `local`,
+    `capsman` or `capsman-or-local`. The radios of a CAP need `capsman` or
+    `capsman-or-local` to take their settings from the controller, see
+    [CAPsMAN](capsman.md).
 
 - Example:
   ```
   update_wireless_interface(name="wlan1", ssid="NewNetwork")
+  update_wireless_interface(name="wifi1", configuration_manager="capsman-or-local")
   ```
 
 ## `set_wireless_passphrase`

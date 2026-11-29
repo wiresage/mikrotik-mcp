@@ -53,6 +53,7 @@ sections:
       - /interface/wifi/access-list
       - /interface/wifi/cap
       - /interface/wifi/capsman
+      - /interface/wifi/capsman/remote-cap
       - /interface/wifi/channel
       - /interface/wifi/configuration
       - /interface/wifi/datapath
@@ -308,7 +309,8 @@ menus:
       with name, ssid, security profile, disabled and comment; the legacy-only
       mode, frequency, band and channel-width are refused on this branch.
       Security profiles and the access list have their own menus below.
-      CAPsMAN and provisioning are planned but not exposed. The remaining v7 properties
+      CAPsMAN, configuration profiles and provisioning have their own menus below.
+      The remaining v7 properties
       (configuration.*, security.*, channel.*, aaa.*, datapath.*,
       interworking.*, steering.*, test.*) are recorded as accepted_gaps on
       add; the same omissions apply to set.
@@ -465,8 +467,8 @@ menus:
       set:
         status: partial
         tools: [update_wireless_interface, set_wireless_passphrase, set_wireless_security_profile]
-        params: [name, configuration.ssid, disabled, comment, security, security.passphrase, security.authentication-types]
-        notes: Only SSID, enabled state, comment, the passphrase and the security profile are exposed.
+        params: [name, configuration.ssid, disabled, comment, security, security.passphrase, security.authentication-types, configuration, configuration.manager]
+        notes: Only SSID, enabled state, comment, the passphrase, the security profile, the configuration profile and its manager are exposed.
       remove:
         status: implemented
         tools: [remove_wireless_interface]
@@ -2254,21 +2256,48 @@ menus:
   /interface/wifi/cap:
     title: Wi-Fi CAP
     section: Interfaces
-    notes: Not implemented. Wi-Fi CAP settings are not exposed.
+    notes: >-
+      The access point side of CAPsMAN. A CAP's radios also need
+      configuration.manager (update_wireless_interface) to take their settings
+      from the controller.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [get_wifi_cap]
       set:
-        status: planned
+        status: partial
+        tools: [set_wifi_cap]
+        params: [enabled, discovery-interfaces, caps-man-addresses, certificate, lock-to-caps-man]
+        accepted_gaps: [caps-man-names, caps-man-certificate-common-names, slaves-static, mld-static, slaves-datapath, mld-datapath]
+        notes: Choosing a controller by name or certificate common name, and the static and multi-link datapath settings, are not exposed.
 
   /interface/wifi/capsman:
     title: Wi-Fi CAPsMAN
     section: Interfaces
-    notes: Not implemented. CAPsMAN management is not exposed.
+    notes: RouterOS 7.13 and later. The legacy CAPsMAN of the wireless package (/caps-man) is not handled.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [get_wifi_capsman]
       set:
+        status: implemented
+        tools: [set_wifi_capsman]
+        params: [enabled, interfaces, ca-certificate, certificate, require-peer-certificate, upgrade-policy]
+        accepted_gaps: [package-path]
+
+  /interface/wifi/capsman/remote-cap:
+    title: Wi-Fi CAPsMAN remote CAPs
+    section: Interfaces
+    notes: The access points registered with the controller can be listed; the provision, set-identity and upgrade actions are not exposed.
+    commands:
+      print:
+        status: implemented
+        tools: [list_wifi_remote_caps]
+      provision:
+        status: planned
+      set-identity:
+        status: planned
+      upgrade:
         status: planned
 
   /interface/wifi/channel:
@@ -2288,16 +2317,149 @@ menus:
   /interface/wifi/configuration:
     title: Wi-Fi configuration
     section: Interfaces
-    notes: Not implemented. Wi-Fi configuration profiles are not exposed.
+    notes: >-
+      Profiles with SSID, country, mode, manager, security profile, band,
+      width, frequencies, bridge and VLAN. RouterOS 7.24 and 7.25 accept
+      manager although the manual's argument table leaves it out. Passphrases
+      stay in security profiles. The other properties are recorded as
+      accepted_gaps on add; the same omissions apply to set.
     commands:
       add:
-        status: planned
+        status: partial
+        tools: [create_wifi_configuration]
+        params: [name, ssid, country, mode, manager, security, channel.band, channel.width, channel.frequency, datapath.bridge, datapath.vlan-id, hide-ssid, comment]
+        accepted_gaps:
+          - interworking
+          - datapath
+          - channel
+          - aaa
+          - steering
+          - chains
+          - tx-chains
+          - tx-power
+          - antenna-gain
+          - distance
+          - installation
+          - beacon-interval
+          - dtim-period
+          - multicast-enhance
+          - qos-classifier
+          - station-roaming
+          - max-clients
+          - hw-protection-mode
+          - max-sta-count
+          - multicast-helper
+          - rx-chains
+          - guard-interval
+          - load-balancing-group
+          - hw-retries
+          - hw-protection-threshold
+          - frame-lifetime
+          - disconnect-timeout
+          - keepalive-frames
+          - security.encryption
+          - security.group-encryption
+          - security.group-key-update
+          - security.passphrase
+          - security.multi-passphrase-group
+          - security.disable-pmkid
+          - security.management-protection
+          - security.beacon-protection
+          - security.management-encryption
+          - security.wps
+          - security.dh-groups
+          - security.sae-anti-clogging-threshold
+          - security.sae-max-failure-rate
+          - security.sae-pwe
+          - security.owe-transition-interface
+          - security.eap-methods
+          - security.eap-certificate-mode
+          - security.eap-tls-certificate
+          - security.eap-username
+          - security.eap-anonymous-identity
+          - security.eap-password
+          - security.eap-accounting
+          - security.ft
+          - security.ft-mobility-domain
+          - security.ft-over-ds
+          - security.ft-reassociation-deadline
+          - security.ft-nas-identifier
+          - security.ft-r0-key-lifetime
+          - security.ft-preserve-vlanid
+          - security.connect-group
+          - security.connect-priority
+          - security.authentication-types
+          - interworking.network-type
+          - interworking.internet
+          - interworking.esr
+          - interworking.uesa
+          - interworking.venue
+          - interworking.hessid
+          - interworking.hotspot20
+          - interworking.hotspot20-dgaf
+          - interworking.roaming-ois
+          - interworking.venue-names
+          - interworking.authentication-types
+          - interworking.ipv4-availability
+          - interworking.ipv6-availability
+          - interworking.realms
+          - interworking.realms-raw
+          - interworking.3gpp-info
+          - interworking.3gpp-info-raw
+          - interworking.domain-names
+          - interworking.operator-names
+          - interworking.wan-status
+          - interworking.wan-symmetric
+          - interworking.wan-at-capacity
+          - interworking.wan-downlink
+          - interworking.wan-uplink
+          - interworking.wan-downlink-load
+          - interworking.wan-uplink-load
+          - interworking.wan-measurement-duration
+          - interworking.connection-capabilities
+          - interworking.operational-classes
+          - datapath.bridge-cost
+          - datapath.bridge-horizon
+          - datapath.openflow-switch
+          - datapath.client-isolation
+          - datapath.traffic-processing
+          - datapath.interface-list
+          - channel.secondary-frequency
+          - channel.skip-dfs-channels
+          - channel.deprioritize-unii-3-4
+          - channel.reselect-interval
+          - channel.reselect-time
+          - channel.preamble-puncturing
+          - channel.afc
+          - aaa.username-format
+          - aaa.password-format
+          - aaa.called-format
+          - aaa.calling-format
+          - aaa.mac-caching
+          - aaa.interim-update
+          - aaa.nas-identifier
+          - steering.neighbor-group
+          - steering.rrm
+          - steering.wnm
+          - steering.2g-probe-delay
+          - steering.transition-threshold
+          - steering.transition-threshold-time
+          - steering.transition-request-period
+          - steering.transition-request-count
+          - steering.transition-time
+        notes: Channel, datapath, AAA, steering and interworking profiles and the advanced radio and security settings are not exposed.
       print:
-        status: planned
+        status: implemented
+        tools: [list_wifi_configurations]
       set:
-        status: planned
+        status: partial
+        tools: [update_wifi_configuration]
+        params: [name, ssid, country, mode, manager, security, channel.band, channel.width, channel.frequency, datapath.bridge, datapath.vlan-id, hide-ssid, comment]
+        notes: The same fields as add; a field can be changed but, except the frequency list, not unset.
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_wifi_configuration]
+        params: [name]
 
   /interface/wifi/datapath:
     title: Wi-Fi datapath
@@ -2344,16 +2506,22 @@ menus:
   /interface/wifi/provisioning:
     title: Wi-Fi provisioning
     section: Interfaces
-    notes: Not implemented. Wi-Fi provisioning is not exposed.
+    notes: CAPsMAN provisioning rules can be added, listed and removed; changing or moving a rule is not exposed.
     commands:
       add:
-        status: planned
+        status: partial
+        tools: [create_wifi_provisioning_rule]
+        params: [action, master-configuration, slave-configurations, supported-bands, radio-mac, identity-regexp, address-ranges, name-format, comment, disabled]
+        accepted_gaps: [common-name-regexp, supported-hw-caps, multi-link-mode, slave-name-format]
+        notes: Matching by certificate common name or hardware capabilities, multi-link mode and the slave name format are not exposed.
       print:
-        status: planned
+        status: implemented
+        tools: [list_wifi_provisioning_rules]
       set:
         status: planned
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_wifi_provisioning_rule]
 
   /interface/wifi/radio:
     title: Wi-Fi radio

@@ -788,9 +788,16 @@ async def mikrotik_update_wireless_interface(
         ssid: Optional[str] = None,
         disabled: Optional[bool] = None,
         comment: Optional[str] = None,
+        configuration: Optional[str] = None,
+        configuration_manager: Optional[Literal["local", "capsman", "capsman-or-local"]] = None,
         device: Optional[str] = None,
 ) -> str:
-    """Updates an existing wireless interface's settings (name, SSID, enabled state, etc.)."""
+    """Updates an existing wireless interface's settings (name, SSID, enabled state, etc.).
+
+    Notes:
+        configuration, configuration_manager: RouterOS 7 only. configuration assigns a profile from
+            create_wifi_configuration; a CAP's radios need configuration_manager capsman or capsman-or-local
+    """
     await ctx.info(f"Updating wireless interface: name={name}")
 
     # Detect wireless interface type
@@ -798,6 +805,11 @@ async def mikrotik_update_wireless_interface(
 
     if not interface_type:
         return "Error: No wireless interface support detected on this device."
+    if (configuration is not None or configuration_manager) and interface_type not in _V7_MENUS:
+        return (
+            f"Error: configuration and configuration_manager exist only on the RouterOS 7 Wi-Fi menu "
+            f"(/interface wifi); this device uses {interface_type}."
+        )
 
     # Check if interface exists
     check_cmd = f'{interface_type} print count-only where name="{ros_quoted(name)}"'
@@ -822,6 +834,13 @@ async def mikrotik_update_wireless_interface(
         updates.append(f"disabled={'yes' if disabled else 'no'}")
     if comment:
         updates.append(f'comment="{ros_quoted(comment)}"')
+    # CAPsMAN (issue #260): which profile a radio uses, and who configures it
+    managed = []
+    if configuration is not None:
+        managed.append(f'configuration="{ros_quoted(configuration)}"')
+    if configuration_manager:
+        managed.append(f'configuration.manager="{configuration_manager}"')
+    updates += managed
 
     if not updates:
         return "No updates specified."
@@ -834,6 +853,13 @@ async def mikrotik_update_wireless_interface(
 
     # Get updated details
     target_name = new_name or name
+    if managed and await is_missing(
+        interface_type, " ".join([f'name="{ros_quoted(target_name)}"', *managed]), ctx, device, execute_mikrotik_command
+    ):
+        return (
+            "Failed to update wireless interface: the device reported no error but "
+            f"'{target_name}' does not hold the new configuration settings."
+        )
     details_cmd = f'{interface_type} print detail where name="{target_name}"'
     details = await execute_mikrotik_command(details_cmd, ctx, device=device)
 

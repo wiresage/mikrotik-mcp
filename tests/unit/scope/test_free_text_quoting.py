@@ -27,6 +27,7 @@ MODULES = [
     "firewall.filter",
     "firewall.ipv6_filter",
     "firewall.nat",
+    "interfaces.capsman",
     "interfaces.vlan",
     "interfaces.wireguard",
     "interfaces.wireless",
