@@ -1967,9 +1967,8 @@ menus:
     title: Package update
     section: System
     notes: >-
-      The print tool reads the stored update status; channel, check-certificate,
-      ip-version and mode are not exposed. check-for-updates and download are
-      planned.
+      check-for-updates and download are exposed; channel, check-certificate,
+      ip-version and mode are not.
     manual_paths: [/system/package/update, /system/package/update/check-for-updates, /system/package/update/download]
     commands:
       print:
@@ -1977,10 +1976,12 @@ menus:
         tools: [get_system_package_update]
         accepted_gaps: [channel, check-certificate, ip-version, mode]
       check-for-updates:
-        status: planned
+        status: implemented
+        tools: [check_system_package_update]
         accepted_gaps: [fetch-changelog]
       download:
-        status: planned
+        status: implemented
+        tools: [download_system_package_update]
         accepted_gaps: [ignore-missing]
 
   /system/scheduler:

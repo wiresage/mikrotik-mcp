@@ -59,6 +59,38 @@ def test_health_absence_is_explained_not_reported_as_failure(ctx, monkeypatch):
     assert "not an error" in out
 
 
+def test_package_update_check_and_download(ctx, monkeypatch):
+    from mcp_mikrotik.scope.system import info as system
+
+    class Scripted:
+        def __init__(self, reply: str):
+            self.reply = reply
+            self.commands = []
+
+        async def __call__(self, command: str, _ctx, device=None) -> str:
+            self.commands.append((command, device))
+            return self.reply
+
+    ok = Scripted("installed-version: 7.23.1\nlatest-version: 7.25.2\nstatus: New version is available")
+    monkeypatch.setattr(system, "execute_mikrotik_command", ok, raising=True)
+    out = _run(system.mikrotik_check_system_package_update(ctx, device="edge"))
+    assert out.startswith("PACKAGE UPDATE CHECK:")
+    assert ok.commands == [("/system package update check-for-updates", "edge")]
+
+    dl = Scripted("installed-version: 7.23.1\nlatest-version: 7.25.2\nstatus: Downloaded, please reboot router to upgrade it")
+    monkeypatch.setattr(system, "execute_mikrotik_command", dl, raising=True)
+    out = _run(system.mikrotik_download_system_package_update(ctx, device="edge"))
+    assert out.startswith("PACKAGE UPDATE DOWNLOAD:")
+    assert dl.commands == [("/system package update download", "edge")]
+
+    err = Scripted("status: ERROR: std failure: timeout (13)")
+    monkeypatch.setattr(system, "execute_mikrotik_command", err, raising=True)
+    assert _run(system.mikrotik_download_system_package_update(ctx)).startswith("Failed to download package update:")
+
+    monkeypatch.setattr(system, "execute_mikrotik_command", Empty(), raising=True)
+    assert _run(system.mikrotik_check_system_package_update(ctx)).startswith("Failed to check for package updates:")
+
+
 def test_scripts_withhold_source_by_default(ctx, monkeypatch):
     from mcp_mikrotik.scope.system import scheduler
 
