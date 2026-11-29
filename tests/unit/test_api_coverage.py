@@ -89,6 +89,14 @@ def test_generated_checklist_is_current():
     )
 
 
+def test_readme_chart_is_current():
+    manifest = api_coverage.load_manifest(api_coverage.DEFAULT_MANIFEST)
+    readme = api_coverage.DEFAULT_README.read_text(encoding="utf-8")
+    assert api_coverage.update_readme_chart(readme, api_coverage.generate_readme_chart(manifest)) == readme, (
+        "the coverage chart in README.md is stale; run `python scripts/api_coverage.py --write`"
+    )
+
+
 def test_validate_manifest_rejects_server_tool_also_in_menu():
     manifest = _manifest_with(
         {
@@ -804,25 +812,59 @@ def test_main_rejects_manual_options_without_manual(option, tmp_path):
     assert exc.value.code == 2
 
 
+def _readme_copy(tmp_path):
+    """A README with the chart markers and an outdated chart, so the tests never touch the real one."""
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        f"# Title\n\n{api_coverage.README_CHART_START}\nold chart\n{api_coverage.README_CHART_END}\n\nMore.\n",
+        encoding="utf-8",
+    )
+    return readme
+
+
 def test_main_write_and_check_output(tmp_path):
     manifest = api_coverage.load_manifest(api_coverage.DEFAULT_MANIFEST)
     lock = api_coverage.load_lock(api_coverage.DEFAULT_LOCK)
     expected = api_coverage.generate_markdown(manifest, lock)
     output = tmp_path / "api-coverage.md"
+    out = ["--output", str(output), "--readme", str(_readme_copy(tmp_path))]
 
-    assert api_coverage.main(["--write", "--output", str(output)]) == 0
+    assert api_coverage.main(["--write", *out]) == 0
     assert output.read_text(encoding="utf-8") == expected
-    assert api_coverage.main(["--check", "--output", str(output)]) == 0
+    assert api_coverage.main(["--check", *out]) == 0
 
     output.write_text("stale\n", encoding="utf-8")
-    assert api_coverage.main(["--check", "--output", str(output)]) == 1
+    assert api_coverage.main(["--check", *out]) == 1
+
+
+def test_main_writes_the_readme_chart_and_check_notices_a_stale_one(tmp_path):
+    manifest = api_coverage.load_manifest(api_coverage.DEFAULT_MANIFEST)
+    readme = _readme_copy(tmp_path)
+    out = ["--output", str(tmp_path / "api-coverage.md"), "--readme", str(readme)]
+
+    assert api_coverage.main(["--check", *out]) == 1  # the copy holds an outdated chart
+    assert api_coverage.main(["--write", *out]) == 0
+    text = readme.read_text(encoding="utf-8")
+    assert api_coverage.generate_readme_chart(manifest) in text
+    assert text.startswith("# Title\n") and text.endswith("\n\nMore.\n")  # only the chart changed
+    assert api_coverage.main(["--check", *out]) == 0
+
+
+def test_main_fails_on_a_readme_without_chart_markers(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text("# Title\n", encoding="utf-8")
+    out = ["--output", str(tmp_path / "api-coverage.md"), "--readme", str(readme)]
+
+    assert api_coverage.main(["--check", *out]) == 1
+    assert api_coverage.main(["--write", *out]) == 2
+    assert readme.read_text(encoding="utf-8") == "# Title\n"
 
 
 def test_main_write_failure_returns_two(tmp_path):
     output = tmp_path / "output"
     output.mkdir()
 
-    assert api_coverage.main(["--write", "--output", str(output)]) == 2
+    assert api_coverage.main(["--write", "--output", str(output), "--readme", str(_readme_copy(tmp_path))]) == 2
 
 
 def test_main_writes_manual_reports(tmp_path):
@@ -852,7 +894,7 @@ def test_main_writes_manual_reports(tmp_path):
 def test_check_handles_invalid_utf8_checklist(tmp_path):
     output = tmp_path / "api-coverage.md"
     output.write_bytes(b"\xff")
-    assert api_coverage.main(["--check", "--output", str(output)]) == 1
+    assert api_coverage.main(["--check", "--output", str(output), "--readme", str(_readme_copy(tmp_path))]) == 1
 
 
 def test_check_tool_contract_names_the_custom_manifest(tmp_path):
@@ -1561,3 +1603,64 @@ def test_run_manual_check_reports_compare_error(tmp_path, capsys):
     args = argparse.Namespace(manual=manual, report=None, json=None, strict=False)
     assert api_coverage._run_manual_check(args, manifest, _lock(), manual) == 2
     assert "error:" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# README coverage chart
+# ---------------------------------------------------------------------------
+
+
+def _chart_manifest():
+    """Six commands: 2 implemented, 1 partial, 1 planned, 1 legacy and 1 that RouterOS 7 does not have."""
+    menus = {
+        "/a": _menu("A", 'Net "edge"', {
+            "add": _command(),
+            "print": _command(),
+            "set": _command(status="partial", tools=["t3"], notes="part"),
+            "remove": _command(status="planned"),
+        }),
+        "/b": _menu("B", "Empty", {"export": _command(status="not_applicable", notes="none")}),
+        "/c": _menu("C", "Old", {"print": _command(status="legacy", tools=["t4"], notes="v6")}),
+    }
+    sections = [
+        api_coverage.Section(title='Net "edge"', menus=["/a"]),
+        api_coverage.Section(title="Empty", menus=["/b"]),
+        api_coverage.Section(title="Old", menus=["/c"]),
+    ]
+    return _manifest_with(menus, sections=sections)
+
+
+def test_readme_chart_is_a_mermaid_bar_chart_of_each_sections_share():
+    chart = api_coverage.generate_readme_chart(_chart_manifest())
+    assert chart.splitlines() == [
+        "```mermaid",
+        "xychart-beta",
+        '    title "RouterOS API coverage: 40% of 5 commands implemented"',  # the not applicable one is not counted
+        "    x-axis [\"Net 'edge'\", \"Empty\", \"Old\"]",  # a double quote would end the Mermaid string
+        '    y-axis "Implemented (%)" 0 --> 100',
+        "    bar [50, 0, 0]",  # 2 of 4, nothing to count, 0 of 1
+        "```",
+    ]
+
+
+def test_readme_chart_sections_add_up_to_the_checklist_totals():
+    manifest = api_coverage.load_manifest(api_coverage.DEFAULT_MANIFEST)
+    whole = api_coverage._coverage_counts(manifest)
+    rows = api_coverage._section_counts(manifest)
+    assert [title for title, _ in rows] == [section.title for section in manifest.sections]
+    for field in ("total", "implemented", "partial", "planned", "legacy", "not_applicable"):
+        assert sum(getattr(counts, field) for _, counts in rows) == getattr(whole, field)
+
+
+def test_update_readme_chart_replaces_only_the_block_between_the_markers():
+    start, end = api_coverage.README_CHART_START, api_coverage.README_CHART_END
+    readme = f"before\n{start}\nold\nlines\n{end}\nafter\n"
+    updated = api_coverage.update_readme_chart(readme, "NEW")
+    assert updated == f"before\n{start}\nNEW\n{end}\nafter\n"
+    assert api_coverage.update_readme_chart(updated, "NEW") == updated
+
+
+@pytest.mark.parametrize("readme", ["no markers\n", f"{api_coverage.README_CHART_END}\n{api_coverage.README_CHART_START}\n"])
+def test_update_readme_chart_needs_both_markers_in_order(readme):
+    with pytest.raises(ValueError, match="no coverage chart markers"):
+        api_coverage.update_readme_chart(readme, "NEW")

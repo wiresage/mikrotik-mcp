@@ -78,7 +78,7 @@ Never mark a tool `READ` if it writes anything, including a file: `/export file=
 
 ### Declare the tool in the API coverage manifest
 
-`docs/api-coverage.yml` is the source of truth; `docs/api-coverage.md` is generated — never edit it by hand. A new or changed tool is not finished until the manifest is updated.
+`docs/api-coverage.yml` is the source of truth; `docs/api-coverage.md` and the coverage chart in `README.md` (the Mermaid block between the `api-coverage-chart` markers) are generated from it — never edit them by hand. A new or changed tool is not finished until the manifest is updated.
 
 - Set `status` (`implemented`, `partial`, `planned`, `legacy` or `not_applicable`) and list the registered MCP tool name(s) in `tools` for `implemented`, `partial` and `legacy`. `not_applicable` may also list the tool that explains it; `planned` commands must not list tools.
 - `params` uses manual argument names (`vlan-id`, not `vlan_id`; `configuration.ssid` for nested arguments). `accepted_gaps` is for intentional omissions of manual arguments; read-only fields and flags are excluded from the unmapped-argument check automatically, so do not add them just to silence warnings.
@@ -95,7 +95,7 @@ uv run python scripts/api_coverage.py --check
 uv run pytest -m "not integration"
 ```
 
-CI fails if the generated checklist is stale, a registered tool is missing from the manifest, a manifest tool does not exist, or the manifest is structurally invalid. `docs/manual.lock.yml` is updated only after reviewing a drift report (from the manual-only **Check API coverage** workflow or a local `--manual` run); the manual corpus is never committed.
+CI fails if the generated checklist or README chart is stale, a registered tool is missing from the manifest, a manifest tool does not exist, or the manifest is structurally invalid. `docs/manual.lock.yml` is updated only after reviewing a drift report (from the manual-only **Check API coverage** workflow or a local `--manual` run); the manual corpus is never committed.
 
 ## RouterOS behaviour that has caused bugs here
 
