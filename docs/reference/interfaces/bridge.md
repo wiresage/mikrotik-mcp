@@ -8,6 +8,35 @@ that does not exist comes back as a failure.
 the stored value exactly: an entry holding `20,30` is found by `"20,30"`, not by
 `"20"`.
 
+## `list_bridges`
+Lists bridge interfaces and their STP/RSTP and VLAN filtering settings.
+- Parameters:
+  - `name_filter` (optional): Filter by bridge name
+- Example:
+  ```
+  list_bridges(name_filter="bridge1")
+  ```
+
+## `update_bridge`
+Updates STP/RSTP, VLAN filtering and snooping settings on an existing bridge.
+- Parameters:
+  - `name` (required): Bridge name
+  - `protocol_mode` (optional): `none`, `stp`, `rstp`, or `mstp`
+  - `priority` (optional): Hex or decimal bridge priority (e.g. `"0x1000"`, `"4096"`)
+  - `vlan_filtering` (optional): Enable VLAN filtering (yes/no)
+  - `igmp_snooping` (optional): Enable IGMP snooping (yes/no)
+  - `dhcp_snooping` (optional): Enable DHCP snooping (yes/no)
+  - `fast_forward` (optional): Enable fast-forward (yes/no)
+  - `forward_delay` (optional): STP forward delay (e.g. `"15s"`)
+  - `max_message_age` (optional): STP max message age (e.g. `"20s"`)
+  - `port_cost_mode` (optional): `short` or `long`
+  - `comment` (optional): Description
+  - `disabled` (optional): Disable bridge (yes/no)
+- Example:
+  ```
+  update_bridge(name="bridge1", protocol_mode="rstp", priority="0x1000")
+  ```
+
 ## `list_bridge_vlans`
 Lists bridge VLAN table entries (tagged/untagged port membership per VLAN).
 - Parameters:
