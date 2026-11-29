@@ -10,7 +10,7 @@ from typing import Optional
 
 from mcp.server.mcpserver import Context
 
-from ...app import mcp, READ, annotate
+from ...app import mcp, READ, WRITE_IDEMPOTENT, annotate
 from ...connector import execute_mikrotik_command
 
 
@@ -126,3 +126,31 @@ async def mikrotik_get_system_package_update(ctx: Context, device: Optional[str]
         ctx, "/system package update print", "PACKAGE UPDATE",
         "No update information returned.", "installed-version", device,
     )
+
+
+@mcp.tool(name="check_system_package_update", annotations=annotate(WRITE_IDEMPOTENT, "Check System Package Update"))
+async def mikrotik_check_system_package_update(ctx: Context, device: Optional[str] = None) -> str:
+    """Contacts MikroTik's update server to check for newer RouterOS packages."""
+    await ctx.info("Checking for RouterOS package updates")
+    result = await execute_mikrotik_command(
+        "/system package update check-for-updates", ctx, device=device,
+    )
+    if not result or not result.strip():
+        return "Failed to check for package updates: no output returned."
+    if "error:" in result.lower() or "failure" in result.lower() or "not enough permissions" in result.lower():
+        return f"Failed to check for package updates:\n\n{result.strip()}"
+    return f"PACKAGE UPDATE CHECK:\n\n{result.strip()}"
+
+
+@mcp.tool(name="download_system_package_update", annotations=annotate(WRITE_IDEMPOTENT, "Download System Package Update"))
+async def mikrotik_download_system_package_update(ctx: Context, device: Optional[str] = None) -> str:
+    """Downloads available RouterOS update packages to flash without rebooting."""
+    await ctx.info("Downloading RouterOS package update")
+    result = await execute_mikrotik_command(
+        "/system package update download", ctx, device=device,
+    )
+    if not result or not result.strip():
+        return "Failed to download package update: no output returned."
+    if "error:" in result.lower() or "failure" in result.lower() or "not enough permissions" in result.lower():
+        return f"Failed to download package update:\n\n{result.strip()}"
+    return f"PACKAGE UPDATE DOWNLOAD:\n\n{result.strip()}"
