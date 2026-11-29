@@ -616,14 +616,20 @@ menus:
   /interface/bridge:
     title: Bridge
     section: Interfaces
-    notes: Not implemented. Bridge creation, ports and STP settings are not exposed.
+    notes: >-
+      Listing and updating STP/RSTP, VLAN filtering and snooping settings are
+      exposed; creating and removing bridges is not.
     commands:
       add:
         status: planned
       print:
-        status: planned
+        status: implemented
+        tools: [list_bridges]
+        params: [name]
       set:
-        status: planned
+        status: implemented
+        tools: [update_bridge]
+        params: [protocol-mode, priority, vlan-filtering, igmp-snooping, dhcp-snooping, fast-forward, forward-delay, max-message-age, port-cost-mode, comment, disabled]
       remove:
         status: planned
 
