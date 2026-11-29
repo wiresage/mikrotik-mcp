@@ -279,6 +279,87 @@ def test_port_update_rstp_parameters(ctx, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# list_bridges & update_bridge
+# ---------------------------------------------------------------------------
+
+def test_list_bridges_empty_legend_is_reported_as_no_bridges(ctx, monkeypatch):
+    sent = []
+
+    async def fake(command, _ctx, device=None):
+        sent.append(command)
+        return "Flags: R - RUNNING"
+
+    b = _patch(monkeypatch, fake)
+
+    out = _run(b.mikrotik_list_bridges(ctx))
+    assert out == "No bridges found matching the criteria."
+    assert sent == ["/interface bridge print detail"]
+
+
+def test_list_bridges_filters_by_name(ctx, monkeypatch):
+    sent = []
+
+    async def fake(command, _ctx, device=None):
+        sent.append(command)
+        return '0 R name="bridge1" protocol-mode=rstp'
+
+    b = _patch(monkeypatch, fake)
+
+    out = _run(b.mikrotik_list_bridges(ctx, name_filter="bridge1"))
+    assert out.startswith("BRIDGES:")
+    assert 'name="bridge1"' in out
+    assert sent == ['/interface bridge print detail where name="bridge1"']
+
+
+def test_update_bridge_missing_sends_no_set(ctx, monkeypatch):
+    run = _scripted(count="0")
+    b = _patch(monkeypatch, run)
+
+    out = _run(b.mikrotik_update_bridge(ctx, name="ghost", protocol_mode="rstp"))
+    assert out == "Bridge 'ghost' not found."
+    assert not any(" set " in c for c in run.sent)
+
+
+def test_update_bridge_reports_refusal(ctx, monkeypatch):
+    run = _scripted(on_write="not enough permissions (9)")
+    b = _patch(monkeypatch, run)
+
+    out = _run(b.mikrotik_update_bridge(ctx, name="bridge1", priority="0x1000"))
+    assert out == "Failed to update bridge: not enough permissions (9)"
+
+
+def test_update_bridge_rejects_invalid_priority_and_duration(ctx, monkeypatch):
+    run = _scripted()
+    b = _patch(monkeypatch, run)
+
+    assert "invalid priority" in _run(b.mikrotik_update_bridge(ctx, name="bridge1", priority="0x1000; /quit"))
+    assert "invalid forward_delay" in _run(b.mikrotik_update_bridge(ctx, name="bridge1", forward_delay="15s;"))
+    assert not run.sent
+
+
+def test_update_bridge_success_and_silent_no_op(ctx, monkeypatch):
+    run = _scripted()
+    b = _patch(monkeypatch, run)
+
+    out = _run(b.mikrotik_update_bridge(
+        ctx,
+        name="bridge1",
+        protocol_mode="rstp",
+        priority="0x1000",
+        vlan_filtering=True,
+        dhcp_snooping=True,
+        port_cost_mode="short",
+    ))
+    assert out.startswith("Bridge updated successfully")
+    assert '/interface bridge set [find name="bridge1"] protocol-mode=rstp priority=0x1000 vlan-filtering=yes dhcp-snooping=yes port-cost-mode=short' in run.sent
+
+    run2 = _scripted(count="1", after_count="0")
+    b2 = _patch(monkeypatch, run2)
+    out2 = _run(b2.mikrotik_update_bridge(ctx, name="bridge1", protocol_mode="rstp"))
+    assert out2.startswith("Failed to update bridge: the device reported no error")
+
+
+# ---------------------------------------------------------------------------
 # list_bridge_ports (had no test of its own)
 # ---------------------------------------------------------------------------
 

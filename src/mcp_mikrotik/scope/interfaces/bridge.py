@@ -8,7 +8,10 @@ from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 
 _VLAN = "/interface bridge vlan"
 _PORT = "/interface bridge port"
+_BRIDGE = "/interface bridge"
 _ID_RE = re.compile(r"\*[0-9A-Fa-f]+")
+_PRIORITY_RE = re.compile(r"^(?:0x[0-9a-fA-F]{1,4}|\d{1,5})$")
+_DURATION_RE = re.compile(r"^\d+[smhdw]?$")
 # A VLAN ID, a range, or a comma list of either: "10", "100-199", "10,20".
 # Checked before the value reaches a where/find clause, where RouterOS would
 # read anything after a space as a further condition.
@@ -233,6 +236,119 @@ async def mikrotik_remove_bridge_vlan(
         )
 
     return f"Bridge VLAN entry bridge={bridge} vlan-ids={vlan_ids} removed successfully."
+
+
+@mcp.tool(name="list_bridges", annotations=annotate(READ, "List Bridges"))
+async def mikrotik_list_bridges(
+    ctx: Context,
+    name_filter: Optional[str] = None,
+    device: Optional[str] = None
+) -> str:
+    """Lists bridge interfaces and their STP/RSTP and VLAN filtering settings."""
+    await ctx.info(f"Listing bridges with filter: name={name_filter}")
+
+    cmd = f"{_BRIDGE} print detail"
+    if name_filter:
+        cmd += f' where name="{ros_quoted(name_filter)}"'
+
+    result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if not result or "name=" not in result:
+        return "No bridges found matching the criteria."
+
+    return f"BRIDGES:\n\n{result}"
+
+
+@mcp.tool(name="update_bridge", annotations=annotate(WRITE_IDEMPOTENT, "Update Bridge"))
+async def mikrotik_update_bridge(
+    ctx: Context,
+    name: str,
+    protocol_mode: Optional[Literal["none", "stp", "rstp", "mstp"]] = None,
+    priority: Optional[str] = None,
+    vlan_filtering: Optional[bool] = None,
+    igmp_snooping: Optional[bool] = None,
+    dhcp_snooping: Optional[bool] = None,
+    fast_forward: Optional[bool] = None,
+    forward_delay: Optional[str] = None,
+    max_message_age: Optional[str] = None,
+    port_cost_mode: Optional[Literal["short", "long"]] = None,
+    comment: Optional[str] = None,
+    disabled: Optional[bool] = None,
+    device: Optional[str] = None
+) -> str:
+    """Updates STP/RSTP, VLAN filtering and snooping settings on an existing bridge.
+
+    Notes:
+        priority: hex or decimal bridge priority e.g. "0x1000" or "4096"
+        A change is confirmed on the device before success is reported.
+    """
+    await ctx.info(f"Updating bridge: name={name}")
+
+    if priority is not None and not _PRIORITY_RE.fullmatch(priority):
+        return f"Failed to update bridge: invalid priority {priority!r}."
+    if forward_delay is not None and not _DURATION_RE.fullmatch(forward_delay):
+        return f"Failed to update bridge: invalid forward_delay {forward_delay!r}."
+    if max_message_age is not None and not _DURATION_RE.fullmatch(max_message_age):
+        return f"Failed to update bridge: invalid max_message_age {max_message_age!r}."
+
+    updates = []
+    checks = []
+    if protocol_mode:
+        updates.append(f"protocol-mode={protocol_mode}")
+        checks.append(f"protocol-mode={protocol_mode}")
+    if priority is not None:
+        updates.append(f"priority={priority}")
+    if vlan_filtering is not None:
+        val = "yes" if vlan_filtering else "no"
+        updates.append(f"vlan-filtering={val}")
+        checks.append(f"vlan-filtering={val}")
+    if igmp_snooping is not None:
+        val = "yes" if igmp_snooping else "no"
+        updates.append(f"igmp-snooping={val}")
+        checks.append(f"igmp-snooping={val}")
+    if dhcp_snooping is not None:
+        val = "yes" if dhcp_snooping else "no"
+        updates.append(f"dhcp-snooping={val}")
+        checks.append(f"dhcp-snooping={val}")
+    if fast_forward is not None:
+        val = "yes" if fast_forward else "no"
+        updates.append(f"fast-forward={val}")
+        checks.append(f"fast-forward={val}")
+    if forward_delay is not None:
+        updates.append(f"forward-delay={forward_delay}")
+    if max_message_age is not None:
+        updates.append(f"max-message-age={max_message_age}")
+    if port_cost_mode:
+        updates.append(f"port-cost-mode={port_cost_mode}")
+        checks.append(f"port-cost-mode={port_cost_mode}")
+    if comment is not None:
+        updates.append(f'comment="{ros_quoted(comment)}"')
+    if disabled is not None:
+        val = "yes" if disabled else "no"
+        updates.append(f"disabled={val}")
+        checks.append(f"disabled={val}")
+
+    if not updates:
+        return "No updates specified."
+
+    where = f'name="{ros_quoted(name)}"'
+    if await _count(_BRIDGE, where, ctx, device) == "0":
+        return f"Bridge '{name}' not found."
+
+    result = await execute_mikrotik_command(
+        f"{_BRIDGE} set [find {where}] " + " ".join(updates), ctx, device=device
+    )
+    if result.strip():
+        return f"Failed to update bridge: {result.strip()}"
+
+    if checks and await _count(_BRIDGE, " ".join([where, *checks]), ctx, device) == "0":
+        return (
+            "Failed to update bridge: the device reported no error but the new "
+            f"values are not present on '{name}'."
+        )
+
+    details = await execute_mikrotik_command(f"{_BRIDGE} print detail where {where}", ctx, device=device)
+    return f"Bridge updated successfully:\n\n{details}"
 
 
 @mcp.tool(name="list_bridge_ports", annotations=annotate(READ, "List Bridge Ports"))
