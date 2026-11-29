@@ -248,6 +248,36 @@ def test_port_update_rejects_a_silent_no_op(ctx, monkeypatch):
     assert out.startswith("Failed to update bridge port: the device reported no error")
 
 
+def test_port_update_rstp_parameters(ctx, monkeypatch):
+    run = _scripted()
+    b = _patch(monkeypatch, run)
+
+    out = _run(b.mikrotik_update_bridge_port(
+        ctx,
+        interface="ether1",
+        path_cost=500,
+        internal_path_cost=500,
+        edge="no",
+        point_to_point="auto",
+        restricted_tcn=True,
+        bpdu_guard=False,
+        trusted=False,
+    ))
+    assert out.startswith("Bridge port updated successfully")
+    set_cmd = [c for c in run.sent if " set " in c][0]
+    assert set_cmd == (
+        '/interface bridge port set [find interface="ether1"] '
+        "path-cost=500 internal-path-cost=500 edge=no point-to-point=auto "
+        "restricted-tcn=yes bpdu-guard=no trusted=no"
+    )
+    check = [c for c in run.sent if "count-only" in c][-1]
+    assert check == (
+        '/interface bridge port print count-only where interface="ether1" '
+        "path-cost=500 internal-path-cost=500 edge=no point-to-point=auto "
+        "restricted-tcn=yes bpdu-guard=no trusted=no"
+    )
+
+
 # ---------------------------------------------------------------------------
 # list_bridge_ports (had no test of its own)
 # ---------------------------------------------------------------------------

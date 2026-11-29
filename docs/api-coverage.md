@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 166/345 in-scope commands implemented (48%) · **Partial:** 3 · **Planned:** 161 · **Legacy:** 15 · **Not applicable:** 3
+**Progress:** 180/349 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 154 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -43,10 +43,10 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `enable` — `enable_wireguard_peer`
   - [x] `disable` — `disable_wireguard_peer`
 - [ ] **Wi-Fi 6/7** (`/interface/wifi`)
-  - create_wireless_interface advertises mode, band, channel-width and security-profile, but the v7 /interface/wifi branch only applies name, ssid, disabled and comment. CAPsMAN, provisioning and the security profile menus are planned but not exposed. The remaining v7 properties (configuration.*, security.*, channel.*, aaa.*, datapath.*, interworking.*, steering.*, test.*) are recorded as accepted_gaps on add; the same omissions apply to set.
-  - [ ] `add` — `create_wireless_interface` — partial — mode, band, channel-width and security-profile are ignored on /interface/wifi.
+  - create_wireless_interface adds a virtual AP on a radio (master-interface) with name, ssid, security profile, disabled and comment; the legacy-only mode, frequency, band and channel-width are refused on this branch. Security profiles and the access list have their own menus below. CAPsMAN, configuration profiles and provisioning have their own menus below. The remaining v7 properties (configuration.*, security.*, channel.*, aaa.*, datapath.*, interworking.*, steering.*, test.*) are recorded as accepted_gaps on add; the same omissions apply to set.
+  - [ ] `add` — `create_wireless_interface` — partial — Channel, country and datapath settings are not exposed; legacy-only mode, frequency, band and channel-width are refused.
   - [x] `print` — `list_wireless_interfaces`, `get_wireless_interface`
-  - [ ] `set` — `update_wireless_interface`, `set_wireless_passphrase` — partial — Only SSID, enabled state, comment and the passphrase are exposed.
+  - [ ] `set` — `update_wireless_interface`, `set_wireless_passphrase`, `set_wireless_security_profile` — partial — Only SSID, enabled state, comment, the passphrase, the security profile, the configuration profile and its manager are exposed.
   - [x] `remove` — `remove_wireless_interface`
   - [x] `enable` — `enable_wireless_interface`
   - [x] `disable` — `disable_wireless_interface`
@@ -69,16 +69,16 @@ it does not prove runtime correctness on every RouterOS version.
   - Legacy RouterOS v6 registration table; RouterOS 7 uses /interface wifi registration-table.
   - [ ] `print` — `get_wireless_registration_table` — legacy v6 path
 - [ ] **Legacy wireless security profiles** (`/interface/wireless/security-profiles`)
-  - These tools are stubs on RouterOS v7; they return "not supported" instead of configuring a profile.
-  - [ ] `add` — `create_wireless_security_profile` — legacy v6 path
-  - [ ] `print` — `list_wireless_security_profiles`, `get_wireless_security_profile` — legacy v6 path
-  - [ ] `set` — `set_wireless_security_profile` — legacy v6 path
-  - [ ] `remove` — `remove_wireless_security_profile` — legacy v6 path
+  - Not implemented on the legacy menu. The tools named after it work on /interface/wifi/security (RouterOS 7) and answer legacy devices with an error.
+  - [ ] `add` — not implemented
+  - [ ] `print` — not implemented
+  - [ ] `set` — not implemented
+  - [ ] `remove` — not implemented
 - [ ] **Legacy wireless access list** (`/interface/wireless/access-list`)
-  - These tools are stubs on RouterOS v7; they return "not supported" instead of changing the access list.
-  - [ ] `add` — `create_wireless_access_list` — legacy v6 path
-  - [ ] `print` — `list_wireless_access_list` — legacy v6 path
-  - [ ] `remove` — `remove_wireless_access_list_entry` — legacy v6 path
+  - Not implemented on the legacy menu. The tools named after it work on /interface/wifi/access-list (RouterOS 7) and answer legacy devices with an error.
+  - [ ] `add` — not implemented
+  - [ ] `print` — not implemented
+  - [ ] `remove` — not implemented
 - [ ] **Ethernet** (`/interface/ethernet`)
   - Not implemented. Link speed, duplex, MTU, flow control and SFP settings are not exposed.
   - [ ] `print` — not implemented
@@ -111,7 +111,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `set` — `update_bridge_vlan`
   - [x] `remove` — `remove_bridge_vlan`
 - [ ] **Bridge ports** (`/interface/bridge/port`)
-  - Listing and the VLAN settings (pvid, frame-types, ingress-filtering) are exposed; adding and removing ports is not.
+  - Listing and per-port VLAN and STP/RSTP settings (pvid, frame-types, ingress-filtering, path-cost, internal-path-cost, edge, point-to-point, restricted-tcn, bpdu-guard, trusted) are exposed; adding and removing ports is not.
   - [ ] `add` — not implemented
   - [x] `print` — `list_bridge_ports`
   - [x] `set` — `update_bridge_port`
@@ -147,19 +147,25 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Wi-Fi access list** (`/interface/wifi/access-list`)
-  - Not implemented. Wi-Fi access-list management is not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
+  - Rules can be added, listed and removed; changing a rule is not exposed.
+  - [x] `add` — `create_wireless_access_list`
+  - [x] `print` — `list_wireless_access_list`
   - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - [x] `remove` — `remove_wireless_access_list_entry`
 - [ ] **Wi-Fi CAP** (`/interface/wifi/cap`)
-  - Not implemented. Wi-Fi CAP settings are not exposed.
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-- [ ] **Wi-Fi CAPsMAN** (`/interface/wifi/capsman`)
-  - Not implemented. CAPsMAN management is not exposed.
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
+  - The access point side of CAPsMAN. A CAP's radios also need configuration.manager (update_wireless_interface) to take their settings from the controller.
+  - [x] `print` — `get_wifi_cap`
+  - [ ] `set` — `set_wifi_cap` — partial — Choosing a controller by name or certificate common name, and the static and multi-link datapath settings, are not exposed.
+- [x] **Wi-Fi CAPsMAN** (`/interface/wifi/capsman`)
+  - RouterOS 7.13 and later. The legacy CAPsMAN of the wireless package (/caps-man) is not handled.
+  - [x] `print` — `get_wifi_capsman`
+  - [x] `set` — `set_wifi_capsman`
+- [ ] **Wi-Fi CAPsMAN remote CAPs** (`/interface/wifi/capsman/remote-cap`)
+  - The access points registered with the controller can be listed; the provision, set-identity and upgrade actions are not exposed.
+  - [x] `print` — `list_wifi_remote_caps`
+  - [ ] `provision` — not implemented
+  - [ ] `set-identity` — not implemented
+  - [ ] `upgrade` — not implemented
 - [ ] **Wi-Fi channel** (`/interface/wifi/channel`)
   - Not implemented. Wi-Fi channel profiles are not exposed.
   - [ ] `add` — not implemented
@@ -167,11 +173,11 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Wi-Fi configuration** (`/interface/wifi/configuration`)
-  - Not implemented. Wi-Fi configuration profiles are not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - Profiles with SSID, country, mode, manager, security profile, band, width, frequencies, bridge and VLAN. RouterOS 7.24 and 7.25 accept manager although the manual's argument table leaves it out. Passphrases stay in security profiles. The other properties are recorded as accepted_gaps on add; the same omissions apply to set.
+  - [ ] `add` — `create_wifi_configuration` — partial — Channel, datapath, AAA, steering and interworking profiles and the advanced radio and security settings are not exposed.
+  - [x] `print` — `list_wifi_configurations`
+  - [ ] `set` — `update_wifi_configuration` — partial — The same fields as add; a field can be changed but, except the frequency list, not unset.
+  - [x] `remove` — `remove_wifi_configuration`
 - [ ] **Wi-Fi datapath** (`/interface/wifi/datapath`)
   - Not implemented. Wi-Fi datapath profiles are not exposed.
   - [ ] `add` — not implemented
@@ -191,11 +197,11 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Wi-Fi provisioning** (`/interface/wifi/provisioning`)
-  - Not implemented. Wi-Fi provisioning is not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
+  - CAPsMAN provisioning rules can be added, listed and removed; changing or moving a rule is not exposed.
+  - [ ] `add` — `create_wifi_provisioning_rule` — partial — Matching by certificate common name or hardware capabilities, multi-link mode and the slave name format are not exposed.
+  - [x] `print` — `list_wifi_provisioning_rules`
   - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - [x] `remove` — `remove_wifi_provisioning_rule`
 - [ ] **Wi-Fi radio** (`/interface/wifi/radio`)
   - Not implemented. The Wi-Fi radio inventory is not exposed.
   - [ ] `print` — not implemented
@@ -203,11 +209,11 @@ it does not prove runtime correctness on every RouterOS version.
   - Not implemented. The Wi-Fi roam command is not exposed.
   - [ ] `roam` — not implemented
 - [ ] **Wi-Fi security** (`/interface/wifi/security`)
-  - Not implemented. Wi-Fi security profiles are not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
+  - Profiles can be created, listed, assigned and removed; changing an existing profile is not exposed. Passphrases are never printed.
+  - [x] `add` — `create_wireless_security_profile`
+  - [x] `print` — `list_wireless_security_profiles`, `get_wireless_security_profile`
   - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - [x] `remove` — `remove_wireless_security_profile`
 - [ ] **Wi-Fi steering** (`/interface/wifi/steering`)
   - Not implemented. Wi-Fi steering profiles are not exposed.
   - [ ] `add` — not implemented
@@ -620,6 +626,8 @@ These tools do not map to a single RouterOS menu command.
 - [x] `torch` — command — Runs /tool torch for a few seconds; needs the sniff policy.
 - [x] `sniff_packets` — command — Runs /tool sniffer quick for a few seconds, headers only and nothing saved; needs the sniff policy.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
+- [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
+- [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
 
 ## Excluded / out of scope
 

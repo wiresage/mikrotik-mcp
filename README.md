@@ -10,8 +10,10 @@
   <p><b>Manage MikroTik RouterOS from any AI assistant.</b></p>
 
 [![Website](https://img.shields.io/badge/website-mikrotik--mcp.com-007ACC?style=flat-square&logo=googlechrome&logoColor=white)](https://www.mikrotik-mcp.com/)
+[![Presentations](https://img.shields.io/badge/presentations-watch%20on%20Bisque-8B5CF6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTggNXYxNGwxMS03eiIvPjwvc3ZnPg%3D%3D)](https://bisque.today/p/wiresage/mikrotik-mcp)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/wiresage/mikrotik-mcp/publish.yml?branch=master&label=build&style=flat-square&color=%23007ACC)](https://github.com/wiresage/mikrotik-mcp/actions/workflows/publish.yml)
 [![Tests](https://img.shields.io/github/actions/workflow/status/wiresage/mikrotik-mcp/publish.yml?branch=master&label=tests&style=flat-square&color=%2300C853)](https://github.com/wiresage/mikrotik-mcp/actions/workflows/publish.yml)
+[![PyPI downloads](https://img.shields.io/pypi/dm/mcp-server-mikrotik?style=flat-square&label=PyPI%20downloads&color=%23007ACC)](https://pypistats.org/packages/mcp-server-mikrotik)
 [![MIT License](https://img.shields.io/github/license/wiresage/mikrotik-mcp?style=flat-square&color=%23FF6B35)](https://github.com/wiresage/mikrotik-mcp/blob/master/LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/kmVSpstbNU)
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.wiresage%2Fmikrotik-mcp.svg)](https://mcptoplist.com/server/io.github.wiresage%2Fmikrotik-mcp)
@@ -68,7 +70,7 @@ review and idea.
      so the contributors API does not return them either. mkranjcic is here for
      the pull requests #206 to #221, also still open. tdabasinskas is here for
      pull request #225, since merged, and WatchDogsDev for pull request #239,
-     still open. -->
+     still open. DmitryBondarenko is here for pull request #249, which fixes safe mode. -->
 <p>
 <a href="https://github.com/jeff-nasseri" title="jeff-nasseri"><img src="https://avatars.githubusercontent.com/u/57312476?s=72" width="72" height="72" alt="jeff-nasseri" /></a>
 <a href="https://github.com/goto1134" title="goto1134"><img src="https://avatars.githubusercontent.com/u/9569795?s=72" width="72" height="72" alt="goto1134" /></a>
@@ -89,6 +91,7 @@ review and idea.
 <a href="https://github.com/mkranjcic" title="mkranjcic"><img src="https://avatars.githubusercontent.com/u/9868887?s=72" width="72" height="72" alt="mkranjcic" /></a>
 <a href="https://github.com/tdabasinskas" title="tdabasinskas"><img src="https://avatars.githubusercontent.com/u/7723360?s=72" width="72" height="72" alt="tdabasinskas" /></a>
 <a href="https://github.com/WatchDogsDev" title="WatchDogsDev"><img src="https://avatars.githubusercontent.com/u/29868640?s=72" width="72" height="72" alt="WatchDogsDev" /></a>
+<a href="https://github.com/DmitryBondarenko" title="DmitryBondarenko"><img src="https://avatars.githubusercontent.com/u/9249846?s=72" width="72" height="72" alt="DmitryBondarenko" /></a>
 </p>
 
 Contributions of every kind are welcome: code, bug reports, documentation and
@@ -104,11 +107,3 @@ welcome, whether you're connecting your first router or working on a PR.
 ## License
 
 This MCP server is licensed under the MIT License. This means you are free to use, modify, and distribute the software, subject to the terms and conditions of the MIT License. For more details, please see the LICENSE file in the project repository.
-
-## Presentations
-
-Prefer to watch instead of read? The official MikroTik MCP presentations,
-including walkthroughs of new features and pull requests, live on Bisque:
-[bisque.today/p/wiresage/mikrotik-mcp](https://bisque.today/p/wiresage/mikrotik-mcp).
-
-<a href="https://bisque.today/p/wiresage/mikrotik-mcp"><img src="https://bisque.cloud/poster/AlY6OT2Cd1YpfqlZ5jsfdWcae933/landing-demo/og-slide.png" alt="Watch the MikroTik MCP presentations on Bisque" width="600" /></a>

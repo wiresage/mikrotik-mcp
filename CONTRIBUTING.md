@@ -130,7 +130,7 @@ Your module should:
 - Import shared helpers from `.._shared`, for example `from .._shared.selectors import resolve_item_id`
 - Decide whether a write worked from what RouterOS answered, with `refused`, `no_such_item` and `is_missing` from `.._shared.results`: a write that works prints nothing, so any text is a refusal (it does not always say "failure" or "error"), an id that is not there is answered with `no such item`, and a name that is not there makes `[find ...]` silent, so count first. `tests/unit/scope/test_write_tools_tell_the_truth.py` fails a write tool that reports success when it did nothing
 - Register tools using `@mcp.tool()` decorators — **always use `annotate(BASE, "Title")`** (never a bare constant)
-- Follow the existing naming convention: `mikrotik_<action>_<resource>`
+- Name the function `mikrotik_<action>_<resource>` and register it under the short name `<action>_<resource>` with `name=`, as in the example below; the short name is what clients see
 - Use type hints for all parameters (including `Literal` for fixed-value params)
 - Keep docstrings **concise** — a single sentence is ideal; avoid re-documenting every parameter
 - Handle errors gracefully and return meaningful messages
@@ -326,6 +326,12 @@ The **Check API coverage** workflow does not update the lockfile (`docs/manual.l
 ### PR demo GIF
 
 Every pull request that targets `master` gets one comment from the **PR demo** workflow: a short GIF that illustrates the change, a title, a one-line description and a `#demonstration_<pr-title>` tag (spaces become `-`). The comment is updated on every push. The GIF is drawn by AI from the diff, so it is an illustration, not a recording; check it against the code. The workflow runs from `master` and never executes code from the pull request: the model gets no tools, `scripts/pr_demo.py` validates its storyboard and draws the GIF, and GIFs are stored on the orphan `pr-demos` branch. Re-run it for a pull request from the Actions tab (**PR demo**, *Run workflow*, with the number).
+
+### Discord notifications
+
+The **Discord PR notifications** workflow announces every pull request in the maintainers' Discord channel, including the ones that are never merged. When a pull request is opened it posts an embed and starts a thread from it. The embed shows the author, the branch (`owner:branch` → base) and the size of the change. The thread gets the commits of the pull request (each commit once, also after a force push), each as **subject** with its short hash as a link and the author's name, plus the committer's name when somebody else committed it, and a line when the pull request is reopened, merged or closed (with who merged or closed it). The workflow runs from `master` with `pull_request_target`, so pull requests from forks are announced too; it never checks out or runs anything from the pull request, and every message turns mentions off.
+
+It needs the secret `DISCORD_BOT_TOKEN` and the variables `DISCORD_GUILD_ID` and `DISCORD_CHANNEL_ID`. The bot needs these permissions in the channel, as an overwrite for its role when `@everyone` is denied: View Channel, Send Messages, Embed Links, Create Public Threads, Send Messages in Threads and Read Message History. When a run fails, its log shows what Discord answered (`Missing Permissions` means one of the permissions above is missing), and **Re-run failed jobs** repeats the run without a new event. Do not rename a thread: the workflow finds the thread of a pull request by `PR #<number> ` at the start of its name. Discord archives a thread that was quiet for 7 days and the next event opens it again; a thread older than the 100 most recently archived ones is not found, and that pull request gets a new thread.
 
 ## Commit Message Format and Versioning
 

@@ -27,6 +27,7 @@ MODULES = [
     "firewall.filter",
     "firewall.ipv6_filter",
     "firewall.nat",
+    "interfaces.capsman",
     "interfaces.vlan",
     "interfaces.wireguard",
     "interfaces.wireless",
@@ -72,6 +73,8 @@ def call(fn, ctx, nasty_params):
             kwargs["log"] = True  # a log prefix is only sent together with log=yes
         elif param.name.endswith("_id") and param.default is inspect._empty:
             kwargs[param.name] = "*1"  # an internal id, so the update tools get past their lookup
+        elif param.name == "master_interface":
+            kwargs[param.name] = "wifi1"  # RouterOS 7 needs the radio to create a wireless interface on
         elif param.name == "action" and param.default is inspect._empty:
             kwargs["action"] = "accept"  # the NAT tool refuses an action it does not know
         elif param.default is inspect._empty:
