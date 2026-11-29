@@ -38,6 +38,7 @@ area with a single module the `README.md` is the page itself. See
 - **[Bridge](interfaces/bridge.md)** - Bridge VLAN Table and Bridge Port PVID Management
 - **[WireGuard](interfaces/wireguard.md)** - WireGuard VPN Management
 - **[Wireless](interfaces/wireless.md)** - Wireless/WiFi Interface Management
+- **[CAPsMAN](interfaces/capsman.md)** - RouterOS 7 Wi-Fi Controller, Configuration Profiles, Provisioning and CAP Mode
 - **[PoE](interfaces/poe.md)** - Power over Ethernet monitoring
 
 ### [IP](ip/README.md)

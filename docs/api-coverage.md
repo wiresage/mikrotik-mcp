@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 171/344 in-scope commands implemented (50%) · **Partial:** 3 · **Planned:** 162 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 179/348 in-scope commands implemented (51%) · **Partial:** 7 · **Planned:** 154 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -43,10 +43,10 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `enable` — `enable_wireguard_peer`
   - [x] `disable` — `disable_wireguard_peer`
 - [ ] **Wi-Fi 6/7** (`/interface/wifi`)
-  - create_wireless_interface adds a virtual AP on a radio (master-interface) with name, ssid, security profile, disabled and comment; the legacy-only mode, frequency, band and channel-width are refused on this branch. Security profiles and the access list have their own menus below. CAPsMAN and provisioning are planned but not exposed. The remaining v7 properties (configuration.*, security.*, channel.*, aaa.*, datapath.*, interworking.*, steering.*, test.*) are recorded as accepted_gaps on add; the same omissions apply to set.
+  - create_wireless_interface adds a virtual AP on a radio (master-interface) with name, ssid, security profile, disabled and comment; the legacy-only mode, frequency, band and channel-width are refused on this branch. Security profiles and the access list have their own menus below. CAPsMAN, configuration profiles and provisioning have their own menus below. The remaining v7 properties (configuration.*, security.*, channel.*, aaa.*, datapath.*, interworking.*, steering.*, test.*) are recorded as accepted_gaps on add; the same omissions apply to set.
   - [ ] `add` — `create_wireless_interface` — partial — Channel, country and datapath settings are not exposed; legacy-only mode, frequency, band and channel-width are refused.
   - [x] `print` — `list_wireless_interfaces`, `get_wireless_interface`
-  - [ ] `set` — `update_wireless_interface`, `set_wireless_passphrase`, `set_wireless_security_profile` — partial — Only SSID, enabled state, comment, the passphrase and the security profile are exposed.
+  - [ ] `set` — `update_wireless_interface`, `set_wireless_passphrase`, `set_wireless_security_profile` — partial — Only SSID, enabled state, comment, the passphrase, the security profile, the configuration profile and its manager are exposed.
   - [x] `remove` — `remove_wireless_interface`
   - [x] `enable` — `enable_wireless_interface`
   - [x] `disable` — `disable_wireless_interface`
@@ -153,13 +153,19 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [x] `remove` — `remove_wireless_access_list_entry`
 - [ ] **Wi-Fi CAP** (`/interface/wifi/cap`)
-  - Not implemented. Wi-Fi CAP settings are not exposed.
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-- [ ] **Wi-Fi CAPsMAN** (`/interface/wifi/capsman`)
-  - Not implemented. CAPsMAN management is not exposed.
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
+  - The access point side of CAPsMAN. A CAP's radios also need configuration.manager (update_wireless_interface) to take their settings from the controller.
+  - [x] `print` — `get_wifi_cap`
+  - [ ] `set` — `set_wifi_cap` — partial — Choosing a controller by name or certificate common name, and the static and multi-link datapath settings, are not exposed.
+- [x] **Wi-Fi CAPsMAN** (`/interface/wifi/capsman`)
+  - RouterOS 7.13 and later. The legacy CAPsMAN of the wireless package (/caps-man) is not handled.
+  - [x] `print` — `get_wifi_capsman`
+  - [x] `set` — `set_wifi_capsman`
+- [ ] **Wi-Fi CAPsMAN remote CAPs** (`/interface/wifi/capsman/remote-cap`)
+  - The access points registered with the controller can be listed; the provision, set-identity and upgrade actions are not exposed.
+  - [x] `print` — `list_wifi_remote_caps`
+  - [ ] `provision` — not implemented
+  - [ ] `set-identity` — not implemented
+  - [ ] `upgrade` — not implemented
 - [ ] **Wi-Fi channel** (`/interface/wifi/channel`)
   - Not implemented. Wi-Fi channel profiles are not exposed.
   - [ ] `add` — not implemented
@@ -167,11 +173,11 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Wi-Fi configuration** (`/interface/wifi/configuration`)
-  - Not implemented. Wi-Fi configuration profiles are not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - Profiles with SSID, country, mode, manager, security profile, band, width, frequencies, bridge and VLAN. RouterOS 7.24 and 7.25 accept manager although the manual's argument table leaves it out. Passphrases stay in security profiles. The other properties are recorded as accepted_gaps on add; the same omissions apply to set.
+  - [ ] `add` — `create_wifi_configuration` — partial — Channel, datapath, AAA, steering and interworking profiles and the advanced radio and security settings are not exposed.
+  - [x] `print` — `list_wifi_configurations`
+  - [ ] `set` — `update_wifi_configuration` — partial — The same fields as add; a field can be changed but, except the frequency list, not unset.
+  - [x] `remove` — `remove_wifi_configuration`
 - [ ] **Wi-Fi datapath** (`/interface/wifi/datapath`)
   - Not implemented. Wi-Fi datapath profiles are not exposed.
   - [ ] `add` — not implemented
@@ -191,11 +197,11 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Wi-Fi provisioning** (`/interface/wifi/provisioning`)
-  - Not implemented. Wi-Fi provisioning is not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
+  - CAPsMAN provisioning rules can be added, listed and removed; changing or moving a rule is not exposed.
+  - [ ] `add` — `create_wifi_provisioning_rule` — partial — Matching by certificate common name or hardware capabilities, multi-link mode and the slave name format are not exposed.
+  - [x] `print` — `list_wifi_provisioning_rules`
   - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+  - [x] `remove` — `remove_wifi_provisioning_rule`
 - [ ] **Wi-Fi radio** (`/interface/wifi/radio`)
   - Not implemented. The Wi-Fi radio inventory is not exposed.
   - [ ] `print` — not implemented

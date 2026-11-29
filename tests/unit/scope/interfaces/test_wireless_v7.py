@@ -235,3 +235,35 @@ def test_passphrase_accepts_known_authentication_types(ctx, monkeypatch):
                                                   authentication_types="wpa2-psk,wpa3-psk"))
     assert out.startswith("Wireless passphrase updated successfully")
     assert fake.sent(" set ")[0].endswith(" security.authentication-types=wpa2-psk,wpa3-psk")
+
+
+# --- update_wireless_interface: the configuration profile and its manager (issue #260) ---------------------
+
+def test_update_assigns_a_configuration_and_its_manager_and_confirms_them(ctx, monkeypatch):
+    fake = Fake()
+    m = _patch(monkeypatch, fake)
+    out = _run(m.mikrotik_update_wireless_interface(
+        ctx, name="wifi1", configuration="cfg-home", configuration_manager="capsman-or-local"))
+    assert out.startswith("Wireless interface updated successfully")
+    assert fake.sent(" set ") == [
+        '/interface wifi set [find name="wifi1"] configuration="cfg-home" configuration.manager="capsman-or-local"'
+    ]
+    assert fake.sent("count-only")[-1] == (
+        '/interface wifi print count-only where name="wifi1" configuration="cfg-home" '
+        'configuration.manager="capsman-or-local"'
+    )
+
+
+def test_update_reports_configuration_settings_that_did_not_land(ctx, monkeypatch):
+    fake = Fake(count=lambda command: "0" if "configuration.manager" in command else "1")
+    m = _patch(monkeypatch, fake)
+    out = _run(m.mikrotik_update_wireless_interface(ctx, name="wifi1", configuration_manager="capsman"))
+    assert out.startswith("Failed to update wireless interface: the device reported no error")
+
+
+def test_update_refuses_configuration_settings_on_legacy_wireless(ctx, monkeypatch):
+    fake = Fake()
+    m = _patch(monkeypatch, fake, menu="/interface wireless")
+    out = _run(m.mikrotik_update_wireless_interface(ctx, name="wlan1", configuration_manager="capsman"))
+    assert out.startswith("Error: configuration and configuration_manager exist only on the RouterOS 7 Wi-Fi menu")
+    assert not fake.sent(" set ")
