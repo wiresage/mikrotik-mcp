@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 183/349 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 154 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 182/349 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
