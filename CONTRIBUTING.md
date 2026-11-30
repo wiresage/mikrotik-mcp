@@ -506,6 +506,8 @@ to search for one).
 - Review the MikroTik RouterOS documentation for command syntax
 - Look at existing tests for testing patterns
 - Open an issue if you need clarification on implementation details
+- Read the maintainer's notes on the [`agent-memory` branch](https://github.com/wiresage/mikrotik-mcp/tree/agent-memory):
+  the decisions behind the design, the review checklist, and RouterOS behaviour verified on real routers
 
 ## Code Review Process
 
@@ -516,5 +518,9 @@ All contributions go through code review to ensure:
 - Documentation is clear and complete
 - Integration with existing codebase is smooth
 - Commit messages follow versioning guidelines
+
+Reviews follow the checklist in `05-code-review/review-checklist.md` on the
+[`agent-memory` branch](https://github.com/wiresage/mikrotik-mcp/tree/agent-memory), so you can check your
+pull request against it before you open it.
 
 Thank you for contributing to MikroTik MCP! Your additions help make RouterOS management more accessible through the Model Context Protocol.
