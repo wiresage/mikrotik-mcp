@@ -78,6 +78,8 @@ def test_create_container_sets_runtime_properties(ctx, monkeypatch):
         layer_dir="disk1/layers",
         restart_policy="on-failure", restart_interval="2m", restart_max_count=3,
         stop_on_unhealthy=True, entrypoint="/bin/sh", cmd="-c 'run app'",
+        healthcheck_cmd="curl -fsS localhost/health", healthcheck_interval="00:00:30",
+        healthcheck_retries=4, hosts=["service.example=192.0.2.20"], tmpfs=["64M@/tmp"],
     )
     assert "was created" in result
     command = executor.commands[1][0]
@@ -89,6 +91,11 @@ def test_create_container_sets_runtime_properties(ctx, monkeypatch):
     assert "restart-policy=on-failure restart-interval=2m restart-max-count=3" in command
     assert 'entrypoint="/bin/sh"' in command
     assert 'cmd="-c \'run app\'"' in command
+    assert 'healthcheck-cmd="curl -fsS localhost/health"' in command
+    assert 'healthcheck-interval="00:00:30"' in command
+    assert "healthcheck-retries=4" in command
+    assert "hosts=service.example=192.0.2.20" in command
+    assert "tmpfs=64M@/tmp" in command
 
 
 def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch):
@@ -97,6 +104,22 @@ def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch
     result = call(
         module.mikrotik_create_container, ctx,
         name="web", interfaces=["veth1"], remote_image="nginx", dns_servers=["not-an-ip"],
+    )
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"healthcheck_interval": "30s"},
+    {"hosts": ["bad-host=not-an-ip"]},
+    {"tmpfs": ["64M@/tmp; /system reboot"]},
+])
+def test_advanced_runtime_property_validation_prevents_command_execution(ctx, monkeypatch, kwargs):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="web", interfaces=["veth1"],
+        remote_image="nginx", **kwargs,
     )
     assert result.startswith("Error:")
     assert executor.commands == []

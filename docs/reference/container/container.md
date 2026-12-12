@@ -5,8 +5,8 @@ Manage `/container` entries by configured name.
 | Tool | Purpose |
 |---|---|
 | `list_containers` | Lists detailed status and selected non-secret properties, optionally for one exact name. |
-| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts env/mount lists, DNS servers, hostname, workdir, runtime user, CPU selection, memory and swap limits, restart policy, entrypoint and command settings. |
-| `update_container` | Updates interfaces, startup/logging/comment, runtime identity and path, DNS, env/mount lists, runtime user, CPU/memory/swap limits, restart policy, entrypoint and command. |
+| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts env/mount lists, DNS servers, hostname, workdir, runtime user, CPU selection, memory and swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `update_container` | Updates interfaces, startup/logging/comment, runtime identity and path, DNS, env/mount lists, runtime user, CPU/memory/swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
 | `restart_container` | Restarts a running container and reports its observed state. |
 | `kill_container` | Sends an explicitly selected Unix signal to the named container process; this can terminate it immediately. |
@@ -16,7 +16,7 @@ Manage `/container` entries by configured name.
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
 
-Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint` and `cmd` are redacted from command logs and notifications because they may contain sensitive arguments.
+Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.
 
 Image repull and update replace image data and may take time; use them only for a named container after reviewing the image source and persistence layout. `kill_container` requires an explicit signal number from 1 through 31.
 

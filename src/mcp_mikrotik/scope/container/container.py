@@ -22,6 +22,7 @@ _PATH_RE = re.compile(r"^[A-Za-z0-9_./-]{1,255}$")
 _HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 _DURATION_RE = re.compile(r"^[0-9]+(?:ms|s|m|h|d)$")
 _CLOCK_DURATION_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$")
+_TMPFS_RE = re.compile(r"^[1-9][0-9]*(?:K|M|G)@/[A-Za-z0-9_./-]+$")
 _MENU = "/container"
 # Never dump `env-current` or `config-json`: both can contain image secrets.
 _SAFE_PROPLIST = (
@@ -63,6 +64,14 @@ def _runtime_properties(
     stop_on_unhealthy: Optional[bool],
     entrypoint: Optional[str],
     cmd: Optional[str],
+    healthcheck_cmd: Optional[str],
+    healthcheck_interval: Optional[str],
+    healthcheck_timeout: Optional[str],
+    healthcheck_start_period: Optional[str],
+    healthcheck_start_interval: Optional[str],
+    healthcheck_retries: Optional[Annotated[int, Field(ge=1, le=1000)]],
+    hosts: Optional[List[str]],
+    tmpfs: Optional[List[str]],
 ) -> tuple[list[str], Optional[str]]:
     properties = []
     for field, value in (("hostname", hostname), ("domain-name", domain_name)):
@@ -120,6 +129,44 @@ def _runtime_properties(
             if any(ord(ch) < 32 for ch in value):
                 return [], f"Error: {field} cannot contain control characters."
             properties.append(f'{field}="{ros_quoted(value)}"')
+    for field, value in (
+        ("healthcheck-interval", healthcheck_interval),
+        ("healthcheck-timeout", healthcheck_timeout),
+        ("healthcheck-start-period", healthcheck_start_period),
+        ("healthcheck-start-interval", healthcheck_start_interval),
+    ):
+        if value is not None:
+            if not _CLOCK_DURATION_RE.fullmatch(value):
+                return [], f"Error: {field} must use HH:MM:SS format."
+            properties.append(f'{field}="{value}"')
+    if healthcheck_cmd is not None:
+        if not healthcheck_cmd or any(ord(ch) < 32 for ch in healthcheck_cmd):
+            return [], "Error: healthcheck_cmd must be non-empty and cannot contain control characters."
+        properties.append(f'healthcheck-cmd="{ros_quoted(healthcheck_cmd)}"')
+    if healthcheck_retries is not None:
+        properties.append(f"healthcheck-retries={healthcheck_retries}")
+    if hosts is not None:
+        entries = []
+        for item in hosts:
+            if "=" not in item:
+                return [], "Error: hosts entries must use hostname=IP format."
+            host, address = item.split("=", 1)
+            try:
+                parsed = str(ip_address(address))
+            except ValueError:
+                return [], "Error: hosts entries must use hostname=valid IP format."
+            if not _HOST_RE.fullmatch(host):
+                return [], "Error: hosts entries contain an invalid hostname."
+            entries.append(f"{host}={parsed}")
+        if not entries or len(set(entries)) != len(entries):
+            return [], "Error: hosts must contain unique hostname=IP entries."
+        properties.append(f"hosts={','.join(entries)}")
+    if tmpfs is not None:
+        if not tmpfs or any(not _TMPFS_RE.fullmatch(item) or ".." in item.split("@", 1)[1].split("/") for item in tmpfs):
+            return [], "Error: tmpfs entries must use SIZE@/absolute/path format (for example 64M@/tmp)."
+        if len(set(tmpfs)) != len(tmpfs):
+            return [], "Error: tmpfs entries must be unique."
+        properties.append(f"tmpfs={','.join(tmpfs)}")
     return properties, None
 
 
@@ -170,6 +217,14 @@ async def mikrotik_create_container(
     stop_on_unhealthy: Optional[bool] = None,
     entrypoint: Optional[str] = None,
     cmd: Optional[str] = None,
+    healthcheck_cmd: Optional[str] = None,
+    healthcheck_interval: Optional[str] = None,
+    healthcheck_timeout: Optional[str] = None,
+    healthcheck_start_period: Optional[str] = None,
+    healthcheck_start_interval: Optional[str] = None,
+    healthcheck_retries: Optional[Annotated[int, Field(ge=1, le=1000)]] = None,
+    hosts: Optional[List[str]] = None,
+    tmpfs: Optional[List[str]] = None,
     device: Optional[str] = None,
 ) -> str:
     """Creates a container from a registry image or a RouterOS image archive."""
@@ -195,6 +250,10 @@ async def mikrotik_create_container(
         restart_interval=restart_interval, restart_max_count=restart_max_count,
         stop_on_unhealthy=stop_on_unhealthy,
         entrypoint=entrypoint, cmd=cmd,
+        healthcheck_cmd=healthcheck_cmd, healthcheck_interval=healthcheck_interval,
+        healthcheck_timeout=healthcheck_timeout, healthcheck_start_period=healthcheck_start_period,
+        healthcheck_start_interval=healthcheck_start_interval, healthcheck_retries=healthcheck_retries,
+        hosts=hosts, tmpfs=tmpfs,
     )
     if error:
         return error
@@ -212,8 +271,8 @@ async def mikrotik_create_container(
     command += f" logging={'yes' if logging else 'no'}"
     if runtime:
         command += " " + " ".join(runtime)
-    redact = [value for value in (entrypoint, cmd) if value]
-    redact.extend(ros_quoted(value) for value in (entrypoint, cmd) if value)
+    redact = [value for value in (entrypoint, cmd, healthcheck_cmd) if value]
+    redact.extend(ros_quoted(value) for value in (entrypoint, cmd, healthcheck_cmd) if value)
     result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
         detail = redact_sensitive_text(result.strip(), redact)
@@ -251,6 +310,14 @@ async def mikrotik_update_container(
     stop_on_unhealthy: Optional[bool] = None,
     entrypoint: Optional[str] = None,
     cmd: Optional[str] = None,
+    healthcheck_cmd: Optional[str] = None,
+    healthcheck_interval: Optional[str] = None,
+    healthcheck_timeout: Optional[str] = None,
+    healthcheck_start_period: Optional[str] = None,
+    healthcheck_start_interval: Optional[str] = None,
+    healthcheck_retries: Optional[Annotated[int, Field(ge=1, le=1000)]] = None,
+    hosts: Optional[List[str]] = None,
+    tmpfs: Optional[List[str]] = None,
     device: Optional[str] = None,
 ) -> str:
     """Updates a container's startup, runtime, network, resource, or process settings."""
@@ -277,6 +344,10 @@ async def mikrotik_update_container(
         restart_interval=restart_interval, restart_max_count=restart_max_count,
         stop_on_unhealthy=stop_on_unhealthy,
         entrypoint=entrypoint, cmd=cmd,
+        healthcheck_cmd=healthcheck_cmd, healthcheck_interval=healthcheck_interval,
+        healthcheck_timeout=healthcheck_timeout, healthcheck_start_period=healthcheck_start_period,
+        healthcheck_start_interval=healthcheck_start_interval, healthcheck_retries=healthcheck_retries,
+        hosts=hosts, tmpfs=tmpfs,
     )
     if error:
         return error
@@ -289,8 +360,8 @@ async def mikrotik_update_container(
     if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
         return f"Container '{name}' not found."
     command = f"{_MENU} set [find where {where}] {' '.join(updates)}"
-    redact = [value for value in (entrypoint, cmd) if value]
-    redact.extend(ros_quoted(value) for value in (entrypoint, cmd) if value)
+    redact = [value for value in (entrypoint, cmd, healthcheck_cmd) if value]
+    redact.extend(ros_quoted(value) for value in (entrypoint, cmd, healthcheck_cmd) if value)
     result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
         detail = redact_sensitive_text(result.strip(), redact)
