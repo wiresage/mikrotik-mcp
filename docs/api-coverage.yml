@@ -183,8 +183,8 @@ menus:
       add:
         status: implemented
         tools: [create_container]
-        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, hostname, domain-name, workdir, dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
-        accepted_gaps: [check-certificate, comment, devices, env, ignore-remote-image-change, labels, mount, privileged, shell, shm-size, stop-signal, stop-time]
+        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
+        accepted_gaps: [check-certificate, comment, devices, env, ignore-remote-image-change, labels, mount, privileged, shell]
       print:
         status: implemented
         tools: [list_containers]
@@ -192,8 +192,8 @@ menus:
       set:
         status: implemented
         tools: [update_container]
-        params: [interface, start-on-boot, logging, comment, hostname, domain-name, workdir, dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
-        accepted_gaps: [check-certificate, devices, env, ignore-remote-image-change, labels, mount, privileged, shell, shm-size, stop-signal, stop-time]
+        params: [interface, start-on-boot, logging, comment, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
+        accepted_gaps: [check-certificate, devices, env, ignore-remote-image-change, labels, mount, privileged, shell]
       remove:
         status: implemented
         tools: [remove_container]

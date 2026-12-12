@@ -6,8 +6,8 @@ Manage `/container` entries by configured name.
 |---|---|
 | `list_containers` | Lists detailed status, resource usage, container/image sizes, restart count and image ID, optionally for one exact name. |
 | `check_container_prerequisites` | Checks container package, device-mode container permission, named veths and optional env/mount lists without changing the router. |
-| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts env/mount lists, DNS servers, hostname, workdir, runtime user, CPU selection, memory and swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
-| `update_container` | Updates interfaces, startup/logging/comment, runtime identity and path, DNS, env/mount lists, runtime user, CPU/memory/swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `update_container` | Updates interfaces, startup/logging/comment, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
 | `restart_container` | Restarts a running container and reports its observed state. |
 | `kill_container` | Sends an explicitly selected Unix signal to the named container process; this can terminate it immediately. |
@@ -24,6 +24,8 @@ The listing omits `env-current`, `config-json`, default command metadata and `he
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
 
 `run_container_command` is marked dangerous because it executes a command inside the image. It requires a running container, defaults to `no_sh`, limits the RouterOS shell session to 1–120 seconds, and caps collected SSH output at 32 KiB. It is unavailable while Safe Mode is active and is omitted when sensitive hiding is enabled; command output may contain credentials or private data.
+
+`default_dns_servers` overrides inherited RouterOS DNS for the container. `shm_size` sets `/dev/shm` capacity in bytes. `stop_signal` selects a signal number from 1 to 31, and `stop_time` uses RouterOS `HH:MM:SS` format.
 
 Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.
 

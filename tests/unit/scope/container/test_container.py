@@ -85,17 +85,20 @@ def test_create_container_sets_runtime_properties(ctx, monkeypatch):
         name="web", interfaces=["veth1", "veth2"], remote_image="nginx:alpine",
         hostname="web", domain_name="example.test", workdir="/srv/app",
         dns_servers=["192.0.2.53", "2001:db8::53"], env_lists=["APP"],
+        default_dns_servers=["192.0.2.1", "2001:db8::1"],
         mount_lists=["DATA"], user="1000:1000", cpu_list=[0, 2],
         memory_high=100_000_000, memory_max=200_000_000, swap_max=300_000_000,
         layer_dir="disk1/layers",
         restart_policy="on-failure", restart_interval="2m", restart_max_count=3,
-        stop_on_unhealthy=True, entrypoint="/bin/sh", cmd="-c 'run app'",
+        stop_on_unhealthy=True, stop_signal=9, stop_time="00:00:15", shm_size=64_000_000,
+        entrypoint="/bin/sh", cmd="-c 'run app'",
         healthcheck_cmd="curl -fsS localhost/health", healthcheck_interval="00:00:30",
         healthcheck_retries=4, hosts=["service.example=192.0.2.20"], tmpfs=["64M@/tmp"],
     )
     assert "was created" in result
     command = executor.commands[1][0]
     assert 'dns=192.0.2.53,2001:db8::53' in command
+    assert 'default-dns=192.0.2.1,2001:db8::1' in command
     assert "envlists=APP mountlists=DATA" in command
     assert "interface=veth1,veth2" in command
     assert "layer-dir=disk1/layers" in command
@@ -108,6 +111,8 @@ def test_create_container_sets_runtime_properties(ctx, monkeypatch):
     assert "healthcheck-retries=4" in command
     assert "hosts=service.example=192.0.2.20" in command
     assert "tmpfs=64M@/tmp" in command
+    assert "shm-size=64000000" in command
+    assert 'stop-signal=9 stop-time="00:00:15"' in command
 
 
 def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch):
@@ -125,6 +130,8 @@ def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch
     {"healthcheck_interval": "30s"},
     {"hosts": ["bad-host=not-an-ip"]},
     {"tmpfs": ["64M@/tmp; /system reboot"]},
+    {"default_dns_servers": ["invalid"]},
+    {"stop_time": "15s"},
 ])
 def test_advanced_runtime_property_validation_prevents_command_execution(ctx, monkeypatch, kwargs):
     executor = Executor()

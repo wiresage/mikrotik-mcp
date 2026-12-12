@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts、tmpfs、前置检查和带 RouterOS 时限/SSH 字节上限的非交互命令；`check-update` 未见于官方 7.25 CLI reference，交互 shell、devices/privileged 属性、网络变更及设备集成验证仍未实现。
+- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts、tmpfs、default-dns、SHM/停止策略、前置检查和带 RouterOS 时限/SSH 字节上限的非交互命令；`check-update` 未见于官方 7.25 CLI reference，交互 shell、devices/privileged 属性、网络变更及设备集成验证仍未实现。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -49,7 +49,7 @@
 | P1 | `/container/config` 读取与安全修改 | 已实现 registry URL、tmpdir、layer-dir、memory-high、memory-max、swap-max、username/password；密码永不回读，命令和通知显式脱敏；swap 仍须设备侧 device-mode 前置配置 |
 | P1 | `/container/envs` 管理 | 已实现按 list/key 的增删改查；列表只读名称、不返回 value；value 使用 `ros_quoted()` 并从日志/通知中脱敏 |
 | P1 | `/container/mounts` 管理 | 已实现 list/src/dst/mode 增删改查；校验路径；文档说明 src 缺失时 RouterOS 可能初始化持久数据 |
-| P1 | 扩展容器运行属性 | 已实现多 veth、hostname/domain/workdir、DNS、env/mount 列表、user、CPU 亲和、内存/Swap 限制、restart policy、entrypoint/cmd、healthcheck、hosts、tmpfs；devices 和 privileged 后续单独审查 |
+| P1 | 扩展容器运行属性 | 已实现多 veth、hostname/domain/workdir、DNS/default-dns、env/mount 列表、user、CPU 亲和、内存/Swap/SHM 限制、restart/stop policy、entrypoint/cmd、healthcheck、hosts、tmpfs；devices 和 privileged 后续单独审查 |
 | P1 | 镜像文件工作流 | 复用 SFTP 上传已有 archive；创建时校验文件路径及架构前置条件；说明磁盘空间、tmpdir 和提取状态 |
 | P1 | API coverage 与参考文档完整更新 | 已登记当前已实现工具，生成 API checklist 并通过结构检查 |
 | P2 | repull、update、kill、restart | 已实现精确名称目标、操作后状态复核；repull/update/kill 标记为破坏性，kill 要求显式信号 |

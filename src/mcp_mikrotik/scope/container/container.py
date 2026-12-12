@@ -24,13 +24,15 @@ _DURATION_RE = re.compile(r"^[0-9]+(?:ms|s|m|h|d)$")
 _CLOCK_DURATION_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$")
 _TMPFS_RE = re.compile(r"^[1-9][0-9]*(?:K|M|G)@/[A-Za-z0-9_./-]+$")
 _CONTAINER_USER_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+_SIGNAL = Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
 _MENU = "/container"
 _MAX_CONTAINER_COMMAND_OUTPUT = 32_768
 # Never dump `env-current` or `config-json`: both can contain image secrets.
 _SAFE_PROPLIST = (
     "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
     "layer-dir,dns,envlists,mountlists,user,cpu-list,memory-high,memory-max,swap-max,restart-policy,restart-interval,"
-    "restart-max-count,stop-on-unhealthy,memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id"
+    "restart-max-count,stop-on-unhealthy,default-dns,shm-size,stop-signal,stop-time,"
+    "memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id"
 )
 
 
@@ -61,6 +63,7 @@ def _runtime_properties(
     domain_name: Optional[str],
     workdir: Optional[str],
     dns_servers: Optional[List[str]],
+    default_dns_servers: Optional[List[str]],
     env_lists: Optional[List[str]],
     mount_lists: Optional[List[str]],
     user: Optional[str],
@@ -68,11 +71,14 @@ def _runtime_properties(
     memory_high: Optional[Annotated[int, Field(ge=1)]],
     memory_max: Optional[Annotated[int, Field(ge=1_000_000)]],
     swap_max: Optional[Annotated[int, Field(ge=1)]],
+    shm_size: Optional[Annotated[int, Field(ge=1)]],
     layer_dir: Optional[str],
     restart_policy: Optional[Literal["no", "on-failure", "always"]],
     restart_interval: Optional[str],
     restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]],
     stop_on_unhealthy: Optional[bool],
+    stop_signal: Optional[_SIGNAL],
+    stop_time: Optional[str],
     entrypoint: Optional[str],
     cmd: Optional[str],
     healthcheck_cmd: Optional[str],
@@ -102,6 +108,14 @@ def _runtime_properties(
         if not parsed_dns:
             return [], "Error: dns_servers cannot be empty; omit it to use router DNS."
         properties.append(f"dns={','.join(parsed_dns)}")
+    if default_dns_servers is not None:
+        try:
+            parsed_default_dns = [str(ip_address(item)) for item in default_dns_servers]
+        except ValueError:
+            return [], "Error: default_dns_servers must contain valid IPv4 or IPv6 addresses."
+        if not parsed_default_dns:
+            return [], "Error: default_dns_servers cannot be empty; omit it to inherit system DNS."
+        properties.append(f"default-dns={','.join(parsed_default_dns)}")
     for field, values in (("envlists", env_lists), ("mountlists", mount_lists)):
         if values is not None:
             if not values or any(not valid_list(item) for item in values) or len(set(values)) != len(values):
@@ -121,6 +135,8 @@ def _runtime_properties(
         properties.append(f"memory-max={memory_max}")
     if swap_max is not None:
         properties.append(f"swap-max={swap_max}")
+    if shm_size is not None:
+        properties.append(f"shm-size={shm_size}")
     if layer_dir is not None:
         if not _valid_path(layer_dir):
             return [], "Error: invalid shared image layer directory path."
@@ -135,6 +151,12 @@ def _runtime_properties(
         properties.append(f"restart-max-count={restart_max_count}")
     if stop_on_unhealthy is not None:
         properties.append(f"stop-on-unhealthy={'yes' if stop_on_unhealthy else 'no'}")
+    if stop_signal is not None:
+        properties.append(f"stop-signal={stop_signal}")
+    if stop_time is not None:
+        if not _CLOCK_DURATION_RE.fullmatch(stop_time):
+            return [], "Error: stop_time must use HH:MM:SS format."
+        properties.append(f'stop-time="{stop_time}"')
     for field, value in (("entrypoint", entrypoint), ("cmd", cmd)):
         if value is not None:
             if any(ord(ch) < 32 for ch in value):
@@ -291,6 +313,7 @@ async def mikrotik_create_container(
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
     dns_servers: Optional[List[str]] = None,
+    default_dns_servers: Optional[List[str]] = None,
     env_lists: Optional[List[str]] = None,
     mount_lists: Optional[List[str]] = None,
     user: Optional[str] = None,
@@ -298,11 +321,14 @@ async def mikrotik_create_container(
     memory_high: Optional[Annotated[int, Field(ge=1)]] = None,
     memory_max: Optional[Annotated[int, Field(ge=1_000_000)]] = None,
     swap_max: Optional[Annotated[int, Field(ge=1)]] = None,
+    shm_size: Optional[Annotated[int, Field(ge=1)]] = None,
     layer_dir: Optional[str] = None,
     restart_policy: Optional[Literal["no", "on-failure", "always"]] = None,
     restart_interval: Optional[str] = None,
     restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]] = None,
     stop_on_unhealthy: Optional[bool] = None,
+    stop_signal: Optional[_SIGNAL] = None,
+    stop_time: Optional[str] = None,
     entrypoint: Optional[str] = None,
     cmd: Optional[str] = None,
     healthcheck_cmd: Optional[str] = None,
@@ -332,11 +358,14 @@ async def mikrotik_create_container(
         return "Error: invalid container root directory path."
     runtime, error = _runtime_properties(
         hostname=hostname, domain_name=domain_name, workdir=workdir, dns_servers=dns_servers,
+        default_dns_servers=default_dns_servers,
         env_lists=env_lists, mount_lists=mount_lists, user=user, cpu_list=cpu_list,
-        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, layer_dir=layer_dir,
+        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, shm_size=shm_size,
+        layer_dir=layer_dir,
         restart_policy=restart_policy,
         restart_interval=restart_interval, restart_max_count=restart_max_count,
         stop_on_unhealthy=stop_on_unhealthy,
+        stop_signal=stop_signal, stop_time=stop_time,
         entrypoint=entrypoint, cmd=cmd,
         healthcheck_cmd=healthcheck_cmd, healthcheck_interval=healthcheck_interval,
         healthcheck_timeout=healthcheck_timeout, healthcheck_start_period=healthcheck_start_period,
@@ -384,6 +413,7 @@ async def mikrotik_update_container(
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
     dns_servers: Optional[List[str]] = None,
+    default_dns_servers: Optional[List[str]] = None,
     env_lists: Optional[List[str]] = None,
     mount_lists: Optional[List[str]] = None,
     user: Optional[str] = None,
@@ -391,11 +421,14 @@ async def mikrotik_update_container(
     memory_high: Optional[Annotated[int, Field(ge=1)]] = None,
     memory_max: Optional[Annotated[int, Field(ge=1_000_000)]] = None,
     swap_max: Optional[Annotated[int, Field(ge=1)]] = None,
+    shm_size: Optional[Annotated[int, Field(ge=1)]] = None,
     layer_dir: Optional[str] = None,
     restart_policy: Optional[Literal["no", "on-failure", "always"]] = None,
     restart_interval: Optional[str] = None,
     restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]] = None,
     stop_on_unhealthy: Optional[bool] = None,
+    stop_signal: Optional[_SIGNAL] = None,
+    stop_time: Optional[str] = None,
     entrypoint: Optional[str] = None,
     cmd: Optional[str] = None,
     healthcheck_cmd: Optional[str] = None,
@@ -426,11 +459,14 @@ async def mikrotik_update_container(
         updates.append(f"interface={','.join(interfaces)}")
     runtime, error = _runtime_properties(
         hostname=hostname, domain_name=domain_name, workdir=workdir, dns_servers=dns_servers,
+        default_dns_servers=default_dns_servers,
         env_lists=env_lists, mount_lists=mount_lists, user=user, cpu_list=cpu_list,
-        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, layer_dir=layer_dir,
+        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, shm_size=shm_size,
+        layer_dir=layer_dir,
         restart_policy=restart_policy,
         restart_interval=restart_interval, restart_max_count=restart_max_count,
         stop_on_unhealthy=stop_on_unhealthy,
+        stop_signal=stop_signal, stop_time=stop_time,
         entrypoint=entrypoint, cmd=cmd,
         healthcheck_cmd=healthcheck_cmd, healthcheck_interval=healthcheck_interval,
         healthcheck_timeout=healthcheck_timeout, healthcheck_start_period=healthcheck_start_period,
