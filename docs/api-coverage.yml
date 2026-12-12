@@ -179,13 +179,14 @@ menus:
       removal of containers confirmed stopped, selected lifecycle commands and
       image repull/update/save, bounded one-shot commands, direct environment variables, serial0 passthrough and read-only network inspection. Check-update and network changes remain planned.
       Only the documented serial0:"" device mapping is supported; privileged is intentionally excluded by project policy.
+      Direct mount support accepts one src/dst/mode mapping per request; use mountlists for multiple mount entries.
     manual_paths: [/container, /container/save]
     commands:
       add:
         status: implemented
         tools: [create_container]
-        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
-        accepted_gaps: [labels, mount, privileged, shell]
+        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, mount, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
+        accepted_gaps: [labels, privileged, shell]
       print:
         status: implemented
         tools: [list_containers]
@@ -193,8 +194,8 @@ menus:
       set:
         status: implemented
         tools: [update_container, set_container_serial_passthrough]
-        params: [interface, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs, devices]
-        accepted_gaps: [labels, mount, privileged, shell]
+        params: [interface, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, mount, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs, devices]
+        accepted_gaps: [labels, privileged, shell]
       remove:
         status: implemented
         tools: [remove_container]

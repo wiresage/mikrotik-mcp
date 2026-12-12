@@ -175,6 +175,35 @@ def test_create_container_redacts_direct_environment_on_routeros_refusal(ctx, mo
     assert "cost $5" not in str(ctx.info.await_args)
 
 
+def test_create_container_accepts_one_direct_mount_entry(ctx, monkeypatch):
+    executor = Executor("0", "", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", mount_entry={"src": "disk1/config", "dst": "/etc/app", "mode": "ro"},
+    )
+    assert "was created" in result
+    assert "mount=src=disk1/config,dst=/etc/app,mode=ro" in executor.commands[1][0]
+
+
+@pytest.mark.parametrize("mount_entry", [
+    {"src": "disk1/config"},
+    {"src": "disk1/config", "dst": "relative"},
+    {"src": "disk1/../secret", "dst": "/etc/app"},
+    {"src": "disk1/config", "dst": "/etc/app", "mode": "rw; /system reboot"},
+    {"src": "disk1/config", "dst": "/etc/app", "extra": "nope"},
+])
+def test_create_container_rejects_invalid_direct_mount(ctx, monkeypatch, mount_entry):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", mount_entry=mount_entry,
+    )
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
 def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch):
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
@@ -319,10 +348,12 @@ def test_update_container_supports_documented_transfer_controls(ctx, monkeypatch
     result = call(
         module.mikrotik_update_container, ctx, name="image",
         check_certificate=True, ignore_remote_image_change=True, environment={"MODE": "test"},
+        mount_entry={"src": "disk1/config", "dst": "/etc/app", "mode": "ro,noexec"},
     )
     assert "settings updated" in result
     assert executor.commands[1][0] == (
-        '/container set [find where name="image"] check-certificate=yes ignore-remote-image-change=yes env=MODE="test"'
+        '/container set [find where name="image"] check-certificate=yes ignore-remote-image-change=yes '
+        'env=MODE="test" mount=src=disk1/config,dst=/etc/app,mode=ro,noexec'
     )
 
 

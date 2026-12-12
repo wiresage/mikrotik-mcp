@@ -71,6 +71,21 @@ def _environment_property(values: Optional[Dict[str, str]]) -> tuple[Optional[st
     return f"env={','.join(pairs)}", redactions, None
 
 
+def _direct_mount_property(value: Optional[Dict[str, str]]) -> tuple[Optional[str], Optional[str]]:
+    if value is None:
+        return None, None
+    if set(value) - {"src", "dst", "mode"} or not value.get("src") or not value.get("dst"):
+        return None, "Error: mount_entry must include src and dst, with optional mode."
+    src = value["src"]
+    dst = value["dst"]
+    mode = value.get("mode", "rw")
+    if not _valid_path(src) or not _valid_path(dst) or not dst.startswith("/"):
+        return None, "Error: mount source must be a valid RouterOS path and destination an absolute container path."
+    if mode not in {"rw", "ro", "rw,noexec", "ro,noexec"}:
+        return None, "Error: mount mode must be rw, ro, rw,noexec or ro,noexec."
+    return f"mount=src={src},dst={dst},mode={mode}", None
+
+
 def _count_result(result: str) -> Optional[int]:
     value = result.strip()
     return int(value) if value.isdigit() else None
@@ -449,6 +464,7 @@ async def mikrotik_create_container(
     check_certificate: Optional[bool] = None,
     ignore_remote_image_change: Optional[bool] = None,
     environment: Optional[Dict[str, str]] = None,
+    mount_entry: Optional[Dict[str, str]] = None,
     hostname: Optional[str] = None,
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
@@ -517,6 +533,9 @@ async def mikrotik_create_container(
     environment_property, environment_redactions, environment_error = _environment_property(environment)
     if environment_error:
         return environment_error
+    direct_mount_property, mount_error = _direct_mount_property(mount_entry)
+    if mount_error:
+        return mount_error
 
     await ctx.info(f"Creating container: name={name}, interfaces={','.join(interfaces)}")
     where = _where(name)
@@ -547,6 +566,8 @@ async def mikrotik_create_container(
         command += f" ignore-remote-image-change={'yes' if ignore_remote_image_change else 'no'}"
     if environment_property:
         command += f" {environment_property}"
+    if direct_mount_property:
+        command += f" {direct_mount_property}"
     if runtime:
         command += " " + " ".join(runtime)
     redact = [value for value in (entrypoint, cmd, healthcheck_cmd) if value]
@@ -574,6 +595,7 @@ async def mikrotik_update_container(
     check_certificate: Optional[bool] = None,
     ignore_remote_image_change: Optional[bool] = None,
     environment: Optional[Dict[str, str]] = None,
+    mount_entry: Optional[Dict[str, str]] = None,
     hostname: Optional[str] = None,
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
@@ -625,6 +647,11 @@ async def mikrotik_update_container(
         return environment_error
     if environment_property:
         updates.append(environment_property)
+    direct_mount_property, mount_error = _direct_mount_property(mount_entry)
+    if mount_error:
+        return mount_error
+    if direct_mount_property:
+        updates.append(direct_mount_property)
     if interfaces is not None:
         if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
             return "Error: provide one or more valid veth interface names."
