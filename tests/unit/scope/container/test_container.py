@@ -28,7 +28,7 @@ def test_container_tools_are_registered():
     assert {
         "list_containers", "create_container", "update_container",
         "remove_container", "start_container", "stop_container", "restart_container",
-        "kill_container", "repull_container", "update_container_image",
+        "kill_container", "repull_container", "update_container_image", "save_container_image",
     } <= names
 
 
@@ -236,3 +236,40 @@ def test_targeted_operation_reports_refusal_and_missing_name(ctx, monkeypatch):
     executor = Executor("0")
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     assert call(module.mikrotik_update_container_image, ctx, name="missing") == "Container 'missing' not found."
+
+
+def test_save_container_archive_verifies_output_and_supports_commit(ctx, monkeypatch):
+    executor = Executor("1", "0", "", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_save_container_image, ctx, name="dns", file="disk1/dns.tar",
+        image_name="local/dns:backup", commit_changes=True,
+    )
+    assert "was saved" in result
+    assert "environment values" in result
+    assert executor.commands == [
+        ('/container print count-only where name="dns"', None),
+        ('/file print count-only where name="disk1/dns.tar"', None),
+        ('/container/save [find where name="dns"] file=disk1/dns.tar name=local/dns:backup commit', None),
+        ('/file print count-only where name="disk1/dns.tar"', None),
+    ]
+
+
+def test_save_container_refuses_overwrite_or_unconfirmed_archive(ctx, monkeypatch):
+    executor = Executor("1", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_save_container_image, ctx, name="dns", file="disk1/dns.tar")
+    assert "already exists" in result
+    assert len(executor.commands) == 2
+    executor = Executor("1", "0", "", "0")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_save_container_image, ctx, name="dns", file="disk1/dns.tar")
+    assert "was not confirmed" in result
+
+
+def test_save_container_validates_archive_path_before_router_command(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_save_container_image, ctx, name="dns", file="disk1/../secret.tar")
+    assert result.startswith("Error:")
+    assert executor.commands == []

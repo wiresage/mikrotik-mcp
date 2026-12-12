@@ -485,3 +485,47 @@ async def mikrotik_repull_container(ctx: Context, name: str, device: Optional[st
 async def mikrotik_update_container_image(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Replaces the configured container image with the repository version."""
     return await _targeted_operation("update", name, ctx, device)
+
+
+@mcp.tool(name="save_container_image", annotations=annotate(WRITE, "Save Container Image"))
+async def mikrotik_save_container_image(
+    ctx: Context,
+    name: str,
+    file: str,
+    image_name: Optional[str] = None,
+    commit_changes: bool = False,
+    device: Optional[str] = None,
+) -> str:
+    """Saves a container as an OCI archive on the RouterOS device."""
+    if not _valid_name(name):
+        return "Error: invalid container name."
+    if not _valid_path(file):
+        return "Error: file must be a safe RouterOS archive path."
+    if image_name is not None and not _IMAGE_RE.fullmatch(image_name):
+        return "Error: invalid OCI image name."
+    await ctx.info(f"Saving container image: name={name}, file={file}")
+    where = _where(name)
+    if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
+        return f"Container '{name}' not found."
+    existing = await execute_mikrotik_command(
+        f'/file print count-only where name="{ros_quoted(file)}"', ctx, device=device
+    )
+    if existing.strip() != "0":
+        return f"File '{file}' already exists or its absence could not be confirmed; choose a new path."
+    command = f"{_MENU}/save [find where {where}] file={file}"
+    if image_name is not None:
+        command += f" name={image_name}"
+    if commit_changes:
+        command += " commit"
+    result = await execute_mikrotik_command(command, ctx, device=device)
+    if refused(result):
+        return f"Failed to save container '{name}': {result.strip()}"
+    count = await execute_mikrotik_command(
+        f'/file print count-only where name="{ros_quoted(file)}"', ctx, device=device
+    )
+    if count.strip() == "0":
+        return f"Save was not confirmed; archive '{file}' was not found."
+    return (
+        f"Container '{name}' was saved to '{file}'. The archive may contain environment values and container data; "
+        "protect the file accordingly."
+    )

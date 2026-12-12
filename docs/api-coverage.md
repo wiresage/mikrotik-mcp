@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 201/370 in-scope commands implemented (54%) · **Partial:** 7 · **Planned:** 154 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 202/370 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 153 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -24,7 +24,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`
   - [x] `remove` — `remove_container`
-  - [ ] `save` — not implemented
+  - [x] `save` — `save_container_image`
   - [ ] `check-update` — not implemented
   - [x] `kill` — `kill_container`
   - [x] `repull` — `repull_container`

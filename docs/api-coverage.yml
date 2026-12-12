@@ -178,7 +178,7 @@ menus:
       image or local archive, common runtime/resource settings, start/stop and
       removal of containers confirmed stopped, selected lifecycle commands and
       image repull/update. Check-update, save, shell and network setup remain planned.
-    manual_paths: [/container]
+    manual_paths: [/container, /container/save]
     commands:
       add:
         status: implemented
@@ -220,7 +220,9 @@ menus:
       check-update:
         status: planned
       save:
-        status: planned
+        status: implemented
+        tools: [save_container_image]
+        params: [file, commit, name]
 
   /container/config:
     title: Container settings

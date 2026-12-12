@@ -12,6 +12,7 @@ Manage `/container` entries by configured name.
 | `kill_container` | Sends an explicitly selected Unix signal to the named container process; this can terminate it immediately. |
 | `repull_container` | Re-pulls and extracts the configured image. |
 | `update_container_image` | Replaces the configured image with the current repository version. |
+| `save_container_image` | Saves the named container to an OCI archive on the router; optionally commits root-directory changes and image settings into the archive. |
 | `remove_container` | Removes only when the RouterOS entry is clearly stopped; this tool is destructive. |
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
@@ -19,6 +20,8 @@ Names, interface identifiers, image references and RouterOS paths are validated 
 Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.
 
 Image repull and update replace image data and may take time; use them only for a named container after reviewing the image source and persistence layout. `kill_container` requires an explicit signal number from 1 through 31.
+
+`save_container_image` refuses to overwrite an existing archive. The saved archive can include environment values, root-directory content and RouterOS container settings. With `commit_changes=true`, RouterOS also commits root-directory content and settings into the OCI image configuration. Treat the archive as sensitive and ensure sufficient storage is available.
 
 ## Before creating a container
 
