@@ -19,7 +19,7 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, a constrained set of updates, start/stop and removal of containers confirmed stopped. Config, envs, mounts, shell, image maintenance and network setup remain planned.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped. Config, envs, mounts, shell, image maintenance and network setup remain planned.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`

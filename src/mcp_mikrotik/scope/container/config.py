@@ -14,7 +14,7 @@ from ...sensitive import redact_sensitive_text
 from ._common import valid_path
 
 _MENU = "/container/config"
-_SAFE_PROPLIST = "registry-url,tmpdir,memory-high,username"
+_SAFE_PROPLIST = "registry-url,tmpdir,layer-dir,memory-high,memory-max,swap-max,username"
 
 
 def _valid_registry_url(value: str) -> bool:
@@ -37,7 +37,10 @@ async def mikrotik_update_container_config(
     ctx: Context,
     registry_url: Optional[str] = None,
     tmpdir: Optional[str] = None,
+    layer_dir: Optional[str] = None,
     memory_high: Optional[Annotated[int, Field(ge=1)]] = None,
+    memory_max: Optional[Annotated[int, Field(ge=1_000_000)]] = None,
+    swap_max: Optional[Annotated[int, Field(ge=1)]] = None,
     username: Optional[str] = None,
     password: Optional[str] = None,
     device: Optional[str] = None,
@@ -53,8 +56,16 @@ async def mikrotik_update_container_config(
         if not valid_path(tmpdir):
             return "Error: invalid extraction directory path."
         updates.append(f"tmpdir={tmpdir}")
+    if layer_dir is not None:
+        if not valid_path(layer_dir):
+            return "Error: invalid image layer directory path."
+        updates.append(f"layer-dir={layer_dir}")
     if memory_high is not None:
         updates.append(f"memory-high={memory_high}")
+    if memory_max is not None:
+        updates.append(f"memory-max={memory_max}")
+    if swap_max is not None:
+        updates.append(f"swap-max={swap_max}")
     if username is not None:
         if not username or len(username) > 128 or any(ord(ch) < 32 for ch in username):
             return "Error: username must be 1 to 128 printable characters."

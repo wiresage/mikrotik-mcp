@@ -26,7 +26,7 @@ def test_get_config_omits_registry_password(ctx, monkeypatch):
     result = call(module.mikrotik_get_container_config, ctx)
     assert "registry password omitted" in result
     assert "secret" not in result
-    assert executor.calls[0][0] == "/container/config print detail proplist=registry-url,tmpdir,memory-high,username"
+    assert executor.calls[0][0] == "/container/config print detail proplist=registry-url,tmpdir,layer-dir,memory-high,memory-max,swap-max,username"
 
 
 def test_update_config_settings_and_reads_them_back(ctx, monkeypatch):
@@ -37,14 +37,18 @@ def test_update_config_settings_and_reads_them_back(ctx, monkeypatch):
         ctx,
         registry_url="https://registry.example",
         tmpdir="disk1/tmp",
+        layer_dir="disk1/layers",
         memory_high=200000000,
+        memory_max=300000000,
+        swap_max=400000000,
         username="robot",
         device="router-a",
     )
     assert "settings updated" in result
     assert executor.calls[0][0] == (
         '/container/config set registry-url="https://registry.example" tmpdir=disk1/tmp '
-        'memory-high=200000000 username="robot"'
+        'layer-dir=disk1/layers memory-high=200000000 memory-max=300000000 '
+        'swap-max=400000000 username="robot"'
     )
     assert executor.calls[1][1] == "router-a"
 

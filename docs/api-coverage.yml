@@ -175,7 +175,7 @@ menus:
     section: Containers
     notes: >-
       Initial RouterOS 7.25.3 support covers listing, creation from a remote
-      image or local archive, a constrained set of updates, start/stop and
+      image or local archive, common runtime/resource settings, start/stop and
       removal of containers confirmed stopped. Config, envs, mounts, shell,
       image maintenance and network setup remain planned.
     manual_paths: [/container]
@@ -183,8 +183,8 @@ menus:
       add:
         status: implemented
         tools: [create_container]
-        params: [name, interface, remote-image, file, root-dir, start-on-boot, logging]
-        accepted_gaps: [check-certificate, cmd, comment, devices, dns, domain-name, entrypoint, env, envlists, hostname, labels, layer-dir, mount, mountlists, privileged, shell, stop-signal, stop-time, tmpfs, workdir]
+        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, hostname, domain-name, workdir, dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, entrypoint, cmd]
+        accepted_gaps: [check-certificate, comment, devices, env, healthcheck-cmd, healthcheck-interval, healthcheck-retries, healthcheck-start-interval, healthcheck-start-period, healthcheck-timeout, hosts, ignore-remote-image-change, labels, mount, privileged, shell, shm-size, stop-signal, stop-time, tmpfs]
       print:
         status: implemented
         tools: [list_containers]
@@ -192,8 +192,8 @@ menus:
       set:
         status: implemented
         tools: [update_container]
-        params: [start-on-boot, logging, comment]
-        accepted_gaps: [all-other-container-properties]
+        params: [interface, start-on-boot, logging, comment, hostname, domain-name, workdir, dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, entrypoint, cmd]
+        accepted_gaps: [check-certificate, devices, env, healthcheck-cmd, healthcheck-interval, healthcheck-retries, healthcheck-start-interval, healthcheck-start-period, healthcheck-timeout, hosts, ignore-remote-image-change, labels, mount, privileged, shell, shm-size, stop-signal, stop-time, tmpfs]
       remove:
         status: implemented
         tools: [remove_container]
@@ -226,12 +226,11 @@ menus:
       print:
         status: implemented
         tools: [get_container_config]
-        params: [registry-url, tmpdir, memory-high, username]
+        params: [registry-url, tmpdir, layer-dir, memory-high, memory-max, swap-max, username]
       set:
         status: implemented
         tools: [update_container_config]
-        params: [registry-url, tmpdir, memory-high, username, password]
-        accepted_gaps: [layer-dir, memory-max, swap-max]
+        params: [registry-url, tmpdir, layer-dir, memory-high, memory-max, swap-max, username, password]
 
   /container/envs:
     title: Container environment variables

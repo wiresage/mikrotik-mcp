@@ -24,6 +24,6 @@ Removal is destructive and is blocked unless the returned entry clearly shows a 
 
 ## RouterOS references
 
-- [Container manual](https://manual.mikrotik.com/docs/containers/)
-- [Container CLI reference](https://manual.mikrotik.com/docs/cli-reference/container/)
-- [Device-mode](https://manual.mikrotik.com/docs/system/device-mode/)
+- [RouterOS 7.25 Container manual](https://manual.mikrotik.com/docs/7.25/containers/)
+- [RouterOS 7.25 Container CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference/container/)
+- [RouterOS 7.25 Device-mode](https://manual.mikrotik.com/docs/7.25/cli-reference/system/device-mode/)

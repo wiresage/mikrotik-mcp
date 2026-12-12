@@ -8,7 +8,7 @@ from ...app import DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, annotate, mcp
 from ...connector import execute_mikrotik_command
 from .._shared.results import is_missing, refused
 from .._shared.selectors import has_item_rows
-from ._common import mount_where, valid_list, valid_path
+from ._common import mount_where, valid_container_path, valid_list, valid_path
 
 _MENU = "/container/mounts"
 MountMode = Literal["rw", "ro", "rw,noexec", "ro,noexec"]
@@ -43,7 +43,7 @@ async def mikrotik_create_container_mount(
     device: Optional[str] = None,
 ) -> str:
     """Adds a RouterOS directory mount to a container mount list."""
-    if not valid_list(list_name) or not valid_path(src) or not valid_path(dst):
+    if not valid_list(list_name) or not valid_path(src) or not valid_container_path(dst):
         return "Error: invalid mount list name or path."
     await ctx.info(f"Adding container mount: list={list_name}, destination={dst}")
     where = mount_where(list_name, dst)
@@ -71,7 +71,7 @@ async def mikrotik_update_container_mount(
     device: Optional[str] = None,
 ) -> str:
     """Updates a container mount source, destination, or access mode."""
-    if not valid_list(list_name) or not valid_path(dst) or (src is not None and not valid_path(src)) or (new_dst is not None and not valid_path(new_dst)):
+    if not valid_list(list_name) or not valid_container_path(dst) or (src is not None and not valid_path(src)) or (new_dst is not None and not valid_container_path(new_dst)):
         return "Error: invalid mount list name or path."
     updates = []
     if src is not None:
@@ -106,7 +106,7 @@ async def mikrotik_remove_container_mount(
     device: Optional[str] = None,
 ) -> str:
     """Removes a mount definition from a container mount list."""
-    if not valid_list(list_name) or not valid_path(dst):
+    if not valid_list(list_name) or not valid_container_path(dst):
         return "Error: invalid mount list name or destination path."
     await ctx.info(f"Removing container mount: list={list_name}, destination={dst}")
     where = mount_where(list_name, dst)

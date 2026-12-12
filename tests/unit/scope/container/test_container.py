@@ -36,7 +36,7 @@ def test_list_containers_uses_detail_and_handles_flags_only(ctx, monkeypatch):
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     assert call(module.mikrotik_list_containers, ctx) == "No containers found."
     assert executor.commands == [
-        ("/container print detail proplist=name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment", None)
+        (f"/container print detail proplist={module._SAFE_PROPLIST}", None)
     ]
 
 
@@ -46,7 +46,7 @@ def test_list_containers_filters_by_exact_name(ctx, monkeypatch):
     result = call(module.mikrotik_list_containers, ctx, name="dns", device="edge")
     assert "status=running" in result
     assert executor.commands == [
-        ('/container print detail proplist=name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment where name="dns"', "edge")
+        (f'/container print detail proplist={module._SAFE_PROPLIST} where name="dns"', "edge")
     ]
 
 
@@ -57,17 +57,54 @@ def test_list_containers_filters_by_exact_name(ctx, monkeypatch):
 def test_create_container_verifies_creation(ctx, monkeypatch, image_args, expected):
     executor = Executor("0", "")
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
-    result = call(module.mikrotik_create_container, ctx, name="alpine", interface="veth1", **image_args)
+    result = call(module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"], **image_args)
     assert "was created" in result
     assert executor.commands[0] == ('/container print count-only where name="alpine"', None)
     assert expected in executor.commands[1][0]
     assert executor.commands[-1] == ('/container print count-only where name="alpine"', None)
 
 
+def test_create_container_sets_runtime_properties(ctx, monkeypatch):
+    executor = Executor("0", "", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx,
+        name="web", interfaces=["veth1", "veth2"], remote_image="nginx:alpine",
+        hostname="web", domain_name="example.test", workdir="/srv/app",
+        dns_servers=["192.0.2.53", "2001:db8::53"], env_lists=["APP"],
+        mount_lists=["DATA"], user="1000:1000", cpu_list=[0, 2],
+        memory_high=100_000_000, memory_max=200_000_000, swap_max=300_000_000,
+        layer_dir="disk1/layers",
+        restart_policy="on-failure", restart_interval="2m", restart_max_count=3,
+        stop_on_unhealthy=True, entrypoint="/bin/sh", cmd="-c 'run app'",
+    )
+    assert "was created" in result
+    command = executor.commands[1][0]
+    assert 'dns=192.0.2.53,2001:db8::53' in command
+    assert "envlists=APP mountlists=DATA" in command
+    assert "interface=veth1,veth2" in command
+    assert "layer-dir=disk1/layers" in command
+    assert "memory-high=100000000 memory-max=200000000 swap-max=300000000" in command
+    assert "restart-policy=on-failure restart-interval=2m restart-max-count=3" in command
+    assert 'entrypoint="/bin/sh"' in command
+    assert 'cmd="-c \'run app\'"' in command
+
+
+def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx,
+        name="web", interfaces=["veth1"], remote_image="nginx", dns_servers=["not-an-ip"],
+    )
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
 def test_create_container_reports_routeros_refusal(ctx, monkeypatch):
     executor = Executor("0", "not enough permissions (9)")
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
-    result = call(module.mikrotik_create_container, ctx, name="alpine", interface="veth1", remote_image="alpine")
+    result = call(module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"], remote_image="alpine")
     assert "Failed to create" in result
     assert "not enough permissions" in result
     assert len(executor.commands) == 2
@@ -81,7 +118,7 @@ def test_create_container_reports_routeros_refusal(ctx, monkeypatch):
 def test_create_container_rejects_unsafe_or_ambiguous_inputs(ctx, monkeypatch, kwargs):
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
-    result = call(module.mikrotik_create_container, ctx, name="alpine", interface="veth1", **kwargs)
+    result = call(module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"], **kwargs)
     assert result.startswith("Error:")
     assert executor.commands == []
 
@@ -99,6 +136,21 @@ def test_update_container_says_not_found(ctx, monkeypatch):
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     assert call(module.mikrotik_update_container, ctx, name="missing", logging=True) == "Container 'missing' not found."
     assert len(executor.commands) == 1
+
+
+def test_update_container_supports_runtime_and_resource_settings(ctx, monkeypatch):
+    executor = Executor("1", "", 'Flags: X\n 0  name="dns" hostname="resolver" memory-high=100000000\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_update_container, ctx, name="dns", hostname="resolver",
+        interfaces=["veth1", "veth2"], memory_high=100_000_000,
+        restart_policy="always", stop_on_unhealthy=False,
+    )
+    assert "settings updated" in result
+    assert executor.commands[1][0] == (
+        '/container set [find where name="dns"] interface=veth1,veth2 hostname="resolver" memory-high=100000000 '
+        'restart-policy=always stop-on-unhealthy=no'
+    )
 
 
 def test_remove_requires_confirmed_stopped_state(ctx, monkeypatch):

@@ -5,12 +5,14 @@ Manage `/container` entries by configured name.
 | Tool | Purpose |
 |---|---|
 | `list_containers` | Lists detailed status and selected non-secret properties, optionally for one exact name. |
-| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using an existing veth interface. Optional properties: `root_dir`, `start_on_boot`, and `logging`. |
-| `update_container` | Updates `start_on_boot`, `logging` and `comment`. |
+| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts env/mount lists, DNS servers, hostname, workdir, runtime user, CPU selection, memory and swap limits, restart policy, entrypoint and command settings. |
+| `update_container` | Updates interfaces, startup/logging/comment, runtime identity and path, DNS, env/mount lists, runtime user, CPU/memory/swap limits, restart policy, entrypoint and command. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
 | `remove_container` | Removes only when the RouterOS entry is clearly stopped; this tool is destructive. |
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
+
+Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint` and `cmd` are redacted from command logs and notifications because they may contain sensitive arguments.
 
 ## Before creating a container
 
@@ -19,5 +21,6 @@ Names, interface identifiers, image references and RouterOS paths are validated 
 - Prefer attached storage for `root_dir` and image extraction. Check free space before pulling or importing a large image.
 - Review image provenance and network exposure. Third-party container code executes on the router.
 - For `image_file`, upload a compatible archive to the router first using an approved file transfer method.
+- For multiple interfaces, verify the veths and their bridge/network configuration first. This tool does not create or attach veth interfaces.
 
 The create tool does not configure bridges, addresses, NAT or firewall rules. Those changes span other RouterOS areas and must be configured separately.

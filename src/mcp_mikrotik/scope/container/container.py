@@ -1,23 +1,34 @@
 """Read and manage RouterOS containers by their configured names."""
 
 import re
-from typing import Optional
+from ipaddress import ip_address
+from typing import Annotated, List, Literal, Optional
 
 from mcp.server.mcpserver import Context
+from pydantic import Field
 
 from ...app import DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, annotate, mcp
 from ...connector import execute_mikrotik_command
 from .._shared.quoting import ros_quoted
 from .._shared.results import is_missing, refused
 from .._shared.selectors import has_item_rows
+from ._common import valid_list
+from ...sensitive import redact_sensitive_text
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 _INTERFACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$")
 _IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}$")
 _PATH_RE = re.compile(r"^[A-Za-z0-9_./-]{1,255}$")
+_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+_DURATION_RE = re.compile(r"^[0-9]+(?:ms|s|m|h|d)$")
+_CLOCK_DURATION_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$")
 _MENU = "/container"
 # Never dump `env-current` or `config-json`: both can contain image secrets.
-_SAFE_PROPLIST = "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment"
+_SAFE_PROPLIST = (
+    "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
+    "layer-dir,dns,envlists,mountlists,user,cpu-list,memory-high,memory-max,swap-max,restart-policy,restart-interval,"
+    "restart-max-count,stop-on-unhealthy"
+)
 
 
 def _valid_name(name: str) -> bool:
@@ -30,6 +41,86 @@ def _where(name: str) -> str:
 
 def _valid_path(path: str) -> bool:
     return bool(_PATH_RE.fullmatch(path)) and ".." not in path.split("/")
+
+
+def _runtime_properties(
+    *,
+    hostname: Optional[str],
+    domain_name: Optional[str],
+    workdir: Optional[str],
+    dns_servers: Optional[List[str]],
+    env_lists: Optional[List[str]],
+    mount_lists: Optional[List[str]],
+    user: Optional[str],
+    cpu_list: Optional[List[int]],
+    memory_high: Optional[Annotated[int, Field(ge=1)]],
+    memory_max: Optional[Annotated[int, Field(ge=1_000_000)]],
+    swap_max: Optional[Annotated[int, Field(ge=1)]],
+    layer_dir: Optional[str],
+    restart_policy: Optional[Literal["no", "on-failure", "always"]],
+    restart_interval: Optional[str],
+    restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]],
+    stop_on_unhealthy: Optional[bool],
+    entrypoint: Optional[str],
+    cmd: Optional[str],
+) -> tuple[list[str], Optional[str]]:
+    properties = []
+    for field, value in (("hostname", hostname), ("domain-name", domain_name)):
+        if value is not None:
+            if not _HOST_RE.fullmatch(value):
+                return [], f"Error: invalid {field} value."
+            properties.append(f'{field}="{ros_quoted(value)}"')
+    if workdir is not None:
+        if not workdir.startswith("/") or any(ord(ch) < 32 for ch in workdir):
+            return [], "Error: workdir must be an absolute container path without control characters."
+        properties.append(f'workdir="{ros_quoted(workdir)}"')
+    if dns_servers is not None:
+        try:
+            parsed_dns = [str(ip_address(item)) for item in dns_servers]
+        except ValueError:
+            return [], "Error: dns_servers must contain valid IPv4 or IPv6 addresses."
+        if not parsed_dns:
+            return [], "Error: dns_servers cannot be empty; omit it to use router DNS."
+        properties.append(f"dns={','.join(parsed_dns)}")
+    for field, values in (("envlists", env_lists), ("mountlists", mount_lists)):
+        if values is not None:
+            if not values or any(not valid_list(item) for item in values) or len(set(values)) != len(values):
+                return [], f"Error: {field} must contain unique valid list names."
+            properties.append(f"{field}={','.join(values)}")
+    if user is not None:
+        if not user or len(user) > 128 or any(ord(ch) < 32 for ch in user):
+            return [], "Error: user must be 1 to 128 printable characters."
+        properties.append(f'user="{ros_quoted(user)}"')
+    if cpu_list is not None:
+        if not cpu_list or any(core < 0 for core in cpu_list) or len(set(cpu_list)) != len(cpu_list):
+            return [], "Error: cpu_list must contain unique non-negative core numbers."
+        properties.append(f"cpu-list={','.join(str(core) for core in cpu_list)}")
+    if memory_high is not None:
+        properties.append(f"memory-high={memory_high}")
+    if memory_max is not None:
+        properties.append(f"memory-max={memory_max}")
+    if swap_max is not None:
+        properties.append(f"swap-max={swap_max}")
+    if layer_dir is not None:
+        if not _valid_path(layer_dir):
+            return [], "Error: invalid shared image layer directory path."
+        properties.append(f"layer-dir={layer_dir}")
+    if restart_policy is not None:
+        properties.append(f"restart-policy={restart_policy}")
+    if restart_interval is not None:
+        if not (_DURATION_RE.fullmatch(restart_interval) or _CLOCK_DURATION_RE.fullmatch(restart_interval)):
+            return [], "Error: invalid restart-interval; use a duration such as 10s or 2m."
+        properties.append(f"restart-interval={restart_interval}")
+    if restart_max_count is not None:
+        properties.append(f"restart-max-count={restart_max_count}")
+    if stop_on_unhealthy is not None:
+        properties.append(f"stop-on-unhealthy={'yes' if stop_on_unhealthy else 'no'}")
+    for field, value in (("entrypoint", entrypoint), ("cmd", cmd)):
+        if value is not None:
+            if any(ord(ch) < 32 for ch in value):
+                return [], f"Error: {field} cannot contain control characters."
+            properties.append(f'{field}="{ros_quoted(value)}"')
+    return properties, None
 
 
 @mcp.tool(name="list_containers", annotations=annotate(READ, "List Containers"))
@@ -55,19 +146,39 @@ async def mikrotik_list_containers(
 async def mikrotik_create_container(
     ctx: Context,
     name: str,
-    interface: str,
+    interfaces: List[str],
     remote_image: Optional[str] = None,
     image_file: Optional[str] = None,
     root_dir: Optional[str] = None,
     start_on_boot: bool = False,
     logging: bool = False,
+    hostname: Optional[str] = None,
+    domain_name: Optional[str] = None,
+    workdir: Optional[str] = None,
+    dns_servers: Optional[List[str]] = None,
+    env_lists: Optional[List[str]] = None,
+    mount_lists: Optional[List[str]] = None,
+    user: Optional[str] = None,
+    cpu_list: Optional[List[int]] = None,
+    memory_high: Optional[Annotated[int, Field(ge=1)]] = None,
+    memory_max: Optional[Annotated[int, Field(ge=1_000_000)]] = None,
+    swap_max: Optional[Annotated[int, Field(ge=1)]] = None,
+    layer_dir: Optional[str] = None,
+    restart_policy: Optional[Literal["no", "on-failure", "always"]] = None,
+    restart_interval: Optional[str] = None,
+    restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]] = None,
+    stop_on_unhealthy: Optional[bool] = None,
+    entrypoint: Optional[str] = None,
+    cmd: Optional[str] = None,
     device: Optional[str] = None,
 ) -> str:
     """Creates a container from a registry image or a RouterOS image archive."""
     if not _valid_name(name):
         return "Error: invalid container name. Use letters, numbers, dot, underscore, or hyphen."
-    if not _INTERFACE_RE.fullmatch(interface):
-        return "Error: invalid veth interface name."
+    if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
+        return "Error: provide one or more valid veth interface names."
+    if len(set(interfaces)) != len(interfaces):
+        return "Error: veth interface names must be unique."
     if bool(remote_image) == bool(image_file):
         return "Error: provide exactly one of remote_image or image_file."
     if remote_image and not _IMAGE_RE.fullmatch(remote_image):
@@ -76,21 +187,37 @@ async def mikrotik_create_container(
         return "Error: invalid RouterOS image archive path."
     if root_dir and not _valid_path(root_dir):
         return "Error: invalid container root directory path."
+    runtime, error = _runtime_properties(
+        hostname=hostname, domain_name=domain_name, workdir=workdir, dns_servers=dns_servers,
+        env_lists=env_lists, mount_lists=mount_lists, user=user, cpu_list=cpu_list,
+        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, layer_dir=layer_dir,
+        restart_policy=restart_policy,
+        restart_interval=restart_interval, restart_max_count=restart_max_count,
+        stop_on_unhealthy=stop_on_unhealthy,
+        entrypoint=entrypoint, cmd=cmd,
+    )
+    if error:
+        return error
 
-    await ctx.info(f"Creating container: name={name}, interface={interface}")
+    await ctx.info(f"Creating container: name={name}, interfaces={','.join(interfaces)}")
     where = _where(name)
     if not await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
         return f"Container '{name}' already exists."
 
     image_property = f"remote-image={remote_image}" if remote_image else f"file={image_file}"
-    cmd = f"{_MENU} add name={name} interface={interface} {image_property}"
+    command = f"{_MENU} add name={name} interface={','.join(interfaces)} {image_property}"
     if root_dir:
-        cmd += f" root-dir={root_dir}"
-    cmd += f" start-on-boot={'yes' if start_on_boot else 'no'}"
-    cmd += f" logging={'yes' if logging else 'no'}"
-    result = await execute_mikrotik_command(cmd, ctx, device=device)
+        command += f" root-dir={root_dir}"
+    command += f" start-on-boot={'yes' if start_on_boot else 'no'}"
+    command += f" logging={'yes' if logging else 'no'}"
+    if runtime:
+        command += " " + " ".join(runtime)
+    redact = [value for value in (entrypoint, cmd) if value]
+    redact.extend(ros_quoted(value) for value in (entrypoint, cmd) if value)
+    result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
-        return f"Failed to create container '{name}': {result.strip()}"
+        detail = redact_sensitive_text(result.strip(), redact)
+        return f"Failed to create container '{name}': {detail}"
 
     count = await execute_mikrotik_command(f'{_MENU} print count-only where {where}', ctx, device=device)
     if count.strip() == "0":
@@ -105,9 +232,28 @@ async def mikrotik_update_container(
     start_on_boot: Optional[bool] = None,
     logging: Optional[bool] = None,
     comment: Optional[str] = None,
+    interfaces: Optional[List[str]] = None,
+    hostname: Optional[str] = None,
+    domain_name: Optional[str] = None,
+    workdir: Optional[str] = None,
+    dns_servers: Optional[List[str]] = None,
+    env_lists: Optional[List[str]] = None,
+    mount_lists: Optional[List[str]] = None,
+    user: Optional[str] = None,
+    cpu_list: Optional[List[int]] = None,
+    memory_high: Optional[Annotated[int, Field(ge=1)]] = None,
+    memory_max: Optional[Annotated[int, Field(ge=1_000_000)]] = None,
+    swap_max: Optional[Annotated[int, Field(ge=1)]] = None,
+    layer_dir: Optional[str] = None,
+    restart_policy: Optional[Literal["no", "on-failure", "always"]] = None,
+    restart_interval: Optional[str] = None,
+    restart_max_count: Optional[Annotated[int, Field(ge=0, le=1000)]] = None,
+    stop_on_unhealthy: Optional[bool] = None,
+    entrypoint: Optional[str] = None,
+    cmd: Optional[str] = None,
     device: Optional[str] = None,
 ) -> str:
-    """Updates a container's startup policy, logging, or comment."""
+    """Updates a container's startup, runtime, network, resource, or process settings."""
     if not _valid_name(name):
         return "Error: invalid container name."
     updates = []
@@ -117,6 +263,24 @@ async def mikrotik_update_container(
         updates.append(f"logging={'yes' if logging else 'no'}")
     if comment is not None:
         updates.append(f'comment="{ros_quoted(comment)}"')
+    if interfaces is not None:
+        if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
+            return "Error: provide one or more valid veth interface names."
+        if len(set(interfaces)) != len(interfaces):
+            return "Error: veth interface names must be unique."
+        updates.append(f"interface={','.join(interfaces)}")
+    runtime, error = _runtime_properties(
+        hostname=hostname, domain_name=domain_name, workdir=workdir, dns_servers=dns_servers,
+        env_lists=env_lists, mount_lists=mount_lists, user=user, cpu_list=cpu_list,
+        memory_high=memory_high, memory_max=memory_max, swap_max=swap_max, layer_dir=layer_dir,
+        restart_policy=restart_policy,
+        restart_interval=restart_interval, restart_max_count=restart_max_count,
+        stop_on_unhealthy=stop_on_unhealthy,
+        entrypoint=entrypoint, cmd=cmd,
+    )
+    if error:
+        return error
+    updates.extend(runtime)
     if not updates:
         return "Error: specify at least one container setting to update."
 
@@ -124,9 +288,13 @@ async def mikrotik_update_container(
     where = _where(name)
     if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
         return f"Container '{name}' not found."
-    result = await execute_mikrotik_command(f"{_MENU} set [find where {where}] {' '.join(updates)}", ctx, device=device)
+    command = f"{_MENU} set [find where {where}] {' '.join(updates)}"
+    redact = [value for value in (entrypoint, cmd) if value]
+    redact.extend(ros_quoted(value) for value in (entrypoint, cmd) if value)
+    result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
-        return f"Failed to update container '{name}': {result.strip()}"
+        detail = redact_sensitive_text(result.strip(), redact)
+        return f"Failed to update container '{name}': {detail}"
     verify = await execute_mikrotik_command(
         f"{_MENU} print detail proplist={_SAFE_PROPLIST} where {where}", ctx, device=device
     )

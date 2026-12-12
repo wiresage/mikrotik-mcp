@@ -21,6 +21,10 @@ def valid_path(value: str) -> bool:
     return bool(_PATH_RE.fullmatch(value)) and ".." not in value.split("/")
 
 
+def valid_container_path(value: str) -> bool:
+    return value.startswith("/") and valid_path(value)
+
+
 def quote(value: str) -> str:
     return f'"{ros_quoted(value)}"'
 
