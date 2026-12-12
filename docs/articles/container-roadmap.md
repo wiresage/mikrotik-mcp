@@ -56,7 +56,7 @@
 | P2 | save OCI archive | 已实现命名目标、文件路径校验、禁止覆盖已有文件和保存后文件存在性复核；文档说明 archive 可能含 env 与持久数据 |
 | P2 | 有界 shell/命令执行 | 已实现仅限运行中容器的单次非交互命令；RouterOS timeout 限制 1–120 秒，SSH 收集上限 32 KiB，Safe Mode 下拒绝，敏感隐藏模式不注册该工具；持续交互式 shell 仍不支持 |
 | P2 | 只读部署前检查 | 已实现 package、device-mode、目标 veth 与可选 env/mount list 检查；不可读字段返回 unknown，不自动启用容器功能 |
-| P2 | 容器网络编排辅助 | 已实现只读 veth/bridge-port/IPv4/IPv6 检查与基于地址/接口的 IPv4/IPv6 NAT/filter 规则检索；完整规则求值、网络配置规划与变更仍待实现，并应拆到对应 RouterOS area |
+| P2 | 容器网络编排辅助 | 已实现 `/interface/veth` 的创建、读取、更新和安全删除，以及只读 veth/bridge-port/IPv4/IPv6 和基于地址/接口的 IPv4/IPv6 NAT/filter 检查；bridge/IP/NAT 配置可由各自 area 工具执行，容器专用网络方案预览、完整规则求值和端到端可达性仍待实现 |
 | P3 | RouterOS 设备集成验证 | 对受支持的 RouterOS 7.x 版本实测 remote-image、file、状态异步转换、敏感字段、shell timeout、不同硬件架构；Docker RouterOS 无法覆盖的行为需真实硬件验证 |
 | P3 | 高风险细节与前向兼容 | 覆盖新版容器属性和多 IP/IPv6 veth 组合；明确各参数最早版本，不以 beta 观察直接宣称普遍支持 |
 
@@ -64,6 +64,7 @@
 
 - **2026-12-13，只读检查：** 已连接设备报告 RouterOS 7.25.3，`container` 包已安装；当前没有 veth 接口。
 - 该连接只提供结构化只读工具，没有调用本工程 SSH/MCP 工具的入口。当前未在这台设备上创建容器或网络资源，也未验证容器生命周期、镜像拉取及 firewall 检索命令；这些仍须在有隔离测试网络和 veth 的 RouterOS 7.25.3 环境完成。
+- **2026-12-13，集成测试尝试：** `uv run pytest -m integration -q` 收集到 4 项并全部跳过；本机 Docker daemon 未运行，隔离 RouterOS 容器无法启动。仓库新增的 veth 生命周期集成用例会在容器包已启用且 device-mode 允许时执行；当前 direct mount 与 `/container` 工作流仍未完成真实设备验证。
 
 ### 建议交付切片
 

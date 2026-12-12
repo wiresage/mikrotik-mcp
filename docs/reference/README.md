@@ -43,6 +43,7 @@ area with a single module the `README.md` is the page itself. See
 
 - **[Interfaces](interfaces/generic.md)** - All Interface Management (ethernet, bridge, PPPoE, SFP, LTE …)
 - **[VLAN](interfaces/vlan.md)** - VLAN Interface Management
+- **[VETH](interfaces/veth.md)** - Virtual Ethernet interfaces for containers
 - **[Bridge](interfaces/bridge.md)** - Bridge VLAN Table and Bridge Port PVID Management
 - **[WireGuard](interfaces/wireguard.md)** - WireGuard VPN Management
 - **[Wireless](interfaces/wireless.md)** - Wireless/WiFi Interface Management

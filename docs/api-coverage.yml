@@ -2330,16 +2330,28 @@ menus:
   /interface/veth:
     title: Virtual Ethernet
     section: Interfaces
-    notes: Not implemented. Virtual Ethernet interfaces are not exposed.
+    notes: >-
+      Manages RouterOS virtual Ethernet interfaces used by containers. Static
+      container addresses, gateways, DHCP and MAC addresses are supported;
+      the matching router address, bridge membership and firewall policy are
+      managed through their respective interface/IP/firewall tools.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_veth_interface]
+        params: [name, address, gateway, gateway6, dhcp, mac-address, container-mac-address, comment]
       print:
-        status: planned
+        status: implemented
+        tools: [list_veth_interfaces]
+        params: [name]
       set:
-        status: planned
+        status: implemented
+        tools: [update_veth_interface]
+        params: [name, address, gateway, gateway6, dhcp, mac-address, container-mac-address, disabled, comment]
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_veth_interface]
+        params: [name]
 
   /interface/vrrp:
     title: VRRP

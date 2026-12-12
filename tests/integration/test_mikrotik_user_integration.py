@@ -2,8 +2,10 @@
 
 import asyncio
 import os
+import re
 import subprocess
 import time
+import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,6 +15,13 @@ from testcontainers.core.container import DockerContainer
 
 from mcp_mikrotik import config as mikrotik_config_module
 from mcp_mikrotik.scope.users.users import mikrotik_add_user, mikrotik_list_users, mikrotik_remove_user
+from mcp_mikrotik.scope.interfaces.veth import (
+    mikrotik_create_veth_interface,
+    mikrotik_list_veth_interfaces,
+    mikrotik_remove_veth_interface,
+    mikrotik_update_veth_interface,
+)
+from mcp_mikrotik.connector import execute_mikrotik_command
 
 
 def _make_ctx():
@@ -258,3 +267,35 @@ class TestMikroTikUserIntegration:
         # confirm it's gone
         result = asyncio.run(mikrotik_list_users(ctx=ctx))
         assert self.test_username not in result
+
+
+@pytest.mark.timeout(1200)
+@pytest.mark.integration
+class TestMikroTikVethIntegration:
+    def test_veth_lifecycle_and_network_properties(self, mikrotik_container):
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        name = "mcp-veth-" + uuid.uuid4().hex[:10]
+        try:
+            created = asyncio.run(mikrotik_create_veth_interface(ctx, name=name, comment="MCP veth integration"))
+            assert "created" in created.lower(), created
+            listed = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=name))
+            assert name in listed
+            updated = asyncio.run(mikrotik_update_veth_interface(
+                ctx, name=name, addresses=["192.0.2.2/24"], gateway="192.0.2.1", dhcp=False,
+            ))
+            assert "updated" in updated.lower(), updated
+            assert "192.0.2.2/24" in updated
+        finally:
+            current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=name))
+            if name in current:
+                removed = asyncio.run(mikrotik_remove_veth_interface(ctx, name=name))
+                assert "removed" in removed.lower(), removed
