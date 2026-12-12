@@ -51,6 +51,7 @@ def _docker_available() -> bool:
 # QEMU emulation answers within one to two minutes.
 BOOT_ATTEMPTS = 3
 BOOT_WAIT_ATTEMPTS = 15
+ROUTEROS_TEST_IMAGE = os.environ.get("MIKROTIK_TEST_ROUTEROS_IMAGE", "evilfreelancer/docker-routeros:latest")
 
 
 @pytest.fixture(scope="class")
@@ -88,13 +89,15 @@ def mikrotik_container():
     container = None
     for attempt in range(1, BOOT_ATTEMPTS + 1):
         candidate = (
-            DockerContainer("evilfreelancer/docker-routeros:latest")
+            DockerContainer(ROUTEROS_TEST_IMAGE)
             .with_exposed_ports(22)
             .with_kwargs(**kwargs)
         )
         candidate.start()
         try:
             host = candidate.get_container_host_ip()
+            if host == "localhost":
+                host = "127.0.0.1"
             port = int(candidate.get_exposed_port(22))
             _wait_for_mikrotik_ready(host, port, max_attempts=BOOT_WAIT_ATTEMPTS)
             container = candidate
@@ -269,19 +272,21 @@ class TestMikroTikUserIntegration:
         assert self.test_username not in result
 
 
-@pytest.mark.timeout(1200)
-@pytest.mark.integration
-class TestMikroTikVethIntegration:
-    def test_veth_lifecycle_and_network_properties(self, mikrotik_container):
+    def test_04_veth_lifecycle_and_network_properties(self, mikrotik_container):
         ctx = _make_ctx()
-        package_count = asyncio.run(execute_mikrotik_command(
-            '/system/package print count-only where name="container" and disabled=no', ctx
-        ))
+        package_count = ""
+        for _attempt in range(6):
+            package_count = asyncio.run(execute_mikrotik_command(
+                '/system/package print count-only where name="container" and disabled=no', ctx
+            ))
+            if package_count.strip() == "1":
+                break
+            time.sleep(5)
         if package_count.strip() != "1":
-            pytest.skip("RouterOS test image does not have the enabled container package.")
+            pytest.skip(f"RouterOS test image does not have the enabled container package (count={package_count.strip()!r}).")
         mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
         if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
-            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+            pytest.skip(f"RouterOS container device-mode is disabled in the test image: {mode.strip()!r}.")
 
         name = "mcp-veth-" + uuid.uuid4().hex[:10]
         try:
