@@ -36,6 +36,17 @@ from mcp_mikrotik.scope.container.container import (
     mikrotik_start_container,
     mikrotik_stop_container,
 )
+from mcp_mikrotik.scope.container.envs import (
+    mikrotik_create_container_env,
+    mikrotik_list_container_envs,
+    mikrotik_remove_container_env,
+    mikrotik_update_container_env,
+)
+from mcp_mikrotik.scope.container.mounts import (
+    mikrotik_create_container_mount,
+    mikrotik_list_container_mounts,
+    mikrotik_remove_container_mount,
+)
 from mcp_mikrotik.connector import execute_mikrotik_command
 from mcp_mikrotik.scope.system.backup import mikrotik_upload_file
 
@@ -48,6 +59,31 @@ def _make_ctx():
     ctx.warning = AsyncMock()
     ctx.error = AsyncMock()
     return ctx
+
+
+def _wait_for_container_state(ctx, name: str, expected: str, timeout_seconds: int) -> str:
+    deadline = time.monotonic() + timeout_seconds
+    observed = ""
+    while time.monotonic() < deadline:
+        observed = asyncio.run(mikrotik_list_containers(ctx, name=name))
+        if expected == "running":
+            matches = re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+            )
+        elif expected == "stopped":
+            matches = re.search(r"(?i)status=stopped", observed) or re.search(
+                r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+            )
+        else:
+            raise ValueError(f"Unsupported container state: {expected}")
+        if matches:
+            return observed
+        if re.search(r"(?i)status=(?:error|failed)", observed) or re.search(
+            r"(?m)^\s*\d+\s+F(?:\s|$)", observed
+        ):
+            pytest.fail(f"Container '{name}' entered a failed state while waiting for {expected}:\n{observed}")
+        time.sleep(5)
+    pytest.fail(f"Container '{name}' did not reach {expected} within {timeout_seconds}s:\n{observed}")
 
 
 def _docker_available() -> bool:
@@ -612,3 +648,174 @@ class TestMikroTikUserIntegration:
                     f'/file remove [find where name="{archive_name}"]', ctx
                 ))
                 assert not result.strip(), result
+
+    def test_07_container_environment_and_mount_lists_survive_recreate(self, mikrotik_container):
+        """Verify env-list changes and mounted files persist across container removal and recreation."""
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        suffix = uuid.uuid4().hex[:10]
+        env_list = f"MCPENV{suffix}"
+        mount_list = f"MCPMOUNT{suffix}"
+        source_dir = f"mcp-persist-{suffix}"
+        veth_name = f"mcp-env-{suffix}"
+        container_names = [f"mcp-env-{suffix}-a", f"mcp-env-{suffix}-b"]
+        directory_created = False
+        env_created = False
+        mount_created = False
+        veth_created = False
+        created_containers = []
+        try:
+            env_result = asyncio.run(mikrotik_create_container_env(
+                ctx, list_name=env_list, key="APP_MODE", env_value="phase-one"
+            ))
+            assert "added" in env_result.lower(), env_result
+            assert "phase-one" not in env_result
+            env_created = True
+
+            envs = asyncio.run(mikrotik_list_container_envs(ctx, list_name=env_list))
+            assert "APP_MODE" in envs and "phase-one" not in envs
+
+            directory_result = asyncio.run(execute_mikrotik_command(
+                f'/file add name="{source_dir}" type=directory', ctx
+            ))
+            assert not directory_result.strip(), directory_result
+            directory_count = asyncio.run(execute_mikrotik_command(
+                f'/file print count-only where name="{source_dir}"', ctx
+            ))
+            assert directory_count.strip() == "1", directory_count
+            directory_created = True
+
+            mount_result = asyncio.run(mikrotik_create_container_mount(
+                ctx, list_name=mount_list, src=source_dir, dst="/state", mode="rw"
+            ))
+            assert "added" in mount_result.lower(), mount_result
+            mount_created = True
+            mounts = asyncio.run(mikrotik_list_container_mounts(ctx, list_name=mount_list))
+            assert source_dir in mounts and "/state" in mounts
+
+            veth_result = asyncio.run(mikrotik_create_veth_interface(
+                ctx, name=veth_name, comment="MCP env and mount persistence integration"
+            ))
+            assert "created" in veth_result.lower(), veth_result
+            veth_created = True
+
+            first_name = container_names[0]
+            create_first = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=first_name,
+                interfaces=[veth_name],
+                remote_image="docker.io/library/busybox:1.36",
+                env_lists=[env_list],
+                mount_lists=[mount_list],
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in create_first.lower(), create_first
+            created_containers.append(first_name)
+            _wait_for_container_state(ctx, first_name, "stopped", timeout_seconds=300)
+            started = asyncio.run(mikrotik_start_container(ctx, name=first_name))
+            assert "request accepted" in started.lower(), started
+            _wait_for_container_state(ctx, first_name, "running", timeout_seconds=300)
+
+            env_value = asyncio.run(mikrotik_run_container_command(
+                ctx, name=first_name, command="printenv APP_MODE", timeout_seconds=10
+            ))
+            assert "phase-one" in env_value, env_value
+            write_result = asyncio.run(mikrotik_run_container_command(
+                ctx,
+                name=first_name,
+                command="echo mount-persistence-marker > /state/state.txt",
+                timeout_seconds=10,
+                no_sh=False,
+            ))
+            assert "command failed" not in write_result.lower(), write_result
+
+            stopped = asyncio.run(mikrotik_stop_container(ctx, name=first_name))
+            assert "request accepted" in stopped.lower(), stopped
+            _wait_for_container_state(ctx, first_name, "stopped", timeout_seconds=60)
+            removed = asyncio.run(mikrotik_remove_container(ctx, name=first_name))
+            assert "removed" in removed.lower(), removed
+            created_containers.remove(first_name)
+
+            update = asyncio.run(mikrotik_update_container_env(
+                ctx, list_name=env_list, key="APP_MODE", env_value="phase-two"
+            ))
+            assert "updated" in update.lower() and "phase-two" not in update
+
+            envs = asyncio.run(mikrotik_list_container_envs(ctx, list_name=env_list))
+            assert "APP_MODE" in envs and "phase-two" not in envs
+            second_name = container_names[1]
+            create_second = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=second_name,
+                interfaces=[veth_name],
+                remote_image="docker.io/library/busybox:1.36",
+                env_lists=[env_list],
+                mount_lists=[mount_list],
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in create_second.lower(), create_second
+            created_containers.append(second_name)
+            _wait_for_container_state(ctx, second_name, "stopped", timeout_seconds=300)
+            started = asyncio.run(mikrotik_start_container(ctx, name=second_name))
+            assert "request accepted" in started.lower(), started
+            _wait_for_container_state(ctx, second_name, "running", timeout_seconds=300)
+            env_value = asyncio.run(mikrotik_run_container_command(
+                ctx, name=second_name, command="printenv APP_MODE", timeout_seconds=10
+            ))
+            assert "phase-two" in env_value, env_value
+            persisted = asyncio.run(mikrotik_run_container_command(
+                ctx, name=second_name, command="cat /state/state.txt", timeout_seconds=10
+            ))
+            assert "mount-persistence-marker" in persisted, persisted
+            stopped = asyncio.run(mikrotik_stop_container(ctx, name=second_name))
+            assert "request accepted" in stopped.lower(), stopped
+            _wait_for_container_state(ctx, second_name, "stopped", timeout_seconds=60)
+            removed = asyncio.run(mikrotik_remove_container(ctx, name=second_name))
+            assert "removed" in removed.lower(), removed
+            created_containers.remove(second_name)
+        finally:
+            for container_name in list(created_containers):
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    asyncio.run(mikrotik_stop_container(ctx, name=container_name))
+                try:
+                    _wait_for_container_state(ctx, container_name, "stopped", timeout_seconds=60)
+                except Exception as cleanup_error:
+                    print(f"Warning: Could not confirm stopped container during cleanup: {cleanup_error}")
+                    continue
+                asyncio.run(mikrotik_remove_container(ctx, name=container_name))
+
+            if veth_created:
+                interfaces = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
+                if veth_name in interfaces:
+                    asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))
+            if mount_created:
+                asyncio.run(mikrotik_remove_container_mount(ctx, list_name=mount_list, dst="/state"))
+            if env_created:
+                asyncio.run(mikrotik_remove_container_env(ctx, list_name=env_list, key="APP_MODE"))
+            if directory_created:
+                state_file = f"{source_dir}/state.txt"
+                file_count = asyncio.run(execute_mikrotik_command(
+                    f'/file print count-only where name="{state_file}"', ctx
+                ))
+                if file_count.strip() == "1":
+                    asyncio.run(execute_mikrotik_command(
+                        f'/file remove [find where name="{state_file}"]', ctx
+                    ))
+                asyncio.run(execute_mikrotik_command(
+                    f'/file remove [find where name="{source_dir}"]', ctx
+                ))

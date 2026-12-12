@@ -69,6 +69,7 @@
 - **2026-12-13，本地 7.25.3 集成镜像验证：** 新建 `mikrotik-mcp/routeros:7.25.3-container`，以官方 install-image 中的 x86 `14.npk` 与单独的 `container-7.25.3.npk` 做字节一致性校验；按 package 上传/重启流程安装 container 包，并通过 CHR Stop/Start 确认 device-mode。最终读回 RouterOS 7.25.3、container package 7.25.3、`container: yes`。使用本地镜像运行集成测试得到 **4 passed**，包含 veth 创建、读取、属性更新与清理。复现步骤见 [`tests/integration/routeros-image/README.md`](../../tests/integration/routeros-image/README.md)。
 - **2026-12-13，容器生命周期集成验证：** 在现有 7.25.3 CHR 镜像上新增端到端用例，通过远程拉取 `busybox:1.36` 验证 `/container` 创建、start 状态读取、有界 `shell` 单次命令、stop 状态读取和清理。BusyBox 默认命令会立即退出，因此测试以 `sleep 600` 保持容器运行；单项复验与完整集成组均通过，完整组结果 **5 passed**。这确认 CHR 上的远程镜像拉取与基本生命周期可用。
 - **2026-12-13，本地归档上传与导入验证：** 新增集成用例用 Docker 29 导出 amd64 BusyBox 镜像，将 OCI image-store 内容转换为单平台 Docker archive，经 `upload_file` 上传，再用 `/container add file=...` 导入、启动并运行有界命令，最后清理容器、veth 和归档；7.25.3 CHR 单项验证通过。未经筛选的 Docker 29 多平台 OCI archive 在该 RouterOS 上进入 `DOWNLOAD/EXTRACT FAILED`，因此测试显式生成兼容的单平台 Docker archive。该失败状态也暴露删除工具未接受 RouterOS 的 `F` 终态；现已将明确的下载/解压失败状态视为非运行态并补充单测。env/mount 持久化、save/repull/update、命令超时和实体设备行为仍待验证。
+- **2026-12-13，env/mount 持久化验证：** 新增 RouterOS 7.25.3 集成测试，创建 `/container/envs` 与 `/container/mounts` 列表，启动 BusyBox 读取 env 值并写入挂载目录；删除首个容器后更新 env list，再创建第二个容器，确认读取到更新值且挂载文件仍存在。测试同时确认 env list 读取不暴露变量值。单项集成验证通过。save/repull/update、命令超时和实体设备行为仍待验证。
 - 连接的实体 RouterOS 7.25.3 设备已确认安装 `container` 包，但当前没有 veth；其 MCP 连接只提供结构化只读工具。本地 x86 CHR 已验证 `/interface/veth` 生命周期及远程镜像的基本容器生命周期；物理 RouterBOARD、不同架构和其真实网络拓扑仍需补验。
 
 ### 建议交付切片
