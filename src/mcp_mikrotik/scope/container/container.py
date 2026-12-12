@@ -28,7 +28,7 @@ _MENU = "/container"
 _SAFE_PROPLIST = (
     "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
     "layer-dir,dns,envlists,mountlists,user,cpu-list,memory-high,memory-max,swap-max,restart-policy,restart-interval,"
-    "restart-max-count,stop-on-unhealthy"
+    "restart-max-count,stop-on-unhealthy,memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id"
 )
 
 

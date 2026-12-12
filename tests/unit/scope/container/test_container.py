@@ -39,13 +39,22 @@ def test_list_containers_uses_detail_and_handles_flags_only(ctx, monkeypatch):
     assert executor.commands == [
         (f"/container print detail proplist={module._SAFE_PROPLIST}", None)
     ]
+    assert all(field in module._SAFE_PROPLIST for field in (
+        "memory-current", "swap-current", "cpu-usage", "container-size", "data-size", "restart-count", "image-id",
+    ))
 
 
 def test_list_containers_filters_by_exact_name(ctx, monkeypatch):
-    executor = Executor('Flags: X - DISABLED\n 0  name="dns" status=running\n')
+    executor = Executor(
+        'Flags: X - DISABLED\n 0  name="dns" status=running memory-current=1048576 '
+        'cpu-usage=2.1 restart-count=3 image-id="sha256:abc"\n'
+    )
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_list_containers, ctx, name="dns", device="edge")
     assert "status=running" in result
+    assert "memory-current=1048576" in result
+    assert "cpu-usage=2.1" in result
+    assert "image-id=\"sha256:abc\"" in result
     assert executor.commands == [
         (f'/container print detail proplist={module._SAFE_PROPLIST} where name="dns"', "edge")
     ]

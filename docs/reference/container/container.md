@@ -4,7 +4,7 @@ Manage `/container` entries by configured name.
 
 | Tool | Purpose |
 |---|---|
-| `list_containers` | Lists detailed status and selected non-secret properties, optionally for one exact name. |
+| `list_containers` | Lists detailed status, resource usage, container/image sizes, restart count and image ID, optionally for one exact name. |
 | `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts env/mount lists, DNS servers, hostname, workdir, runtime user, CPU selection, memory and swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `update_container` | Updates interfaces, startup/logging/comment, runtime identity and path, DNS, env/mount lists, runtime user, CPU/memory/swap limits, restart policy, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
@@ -16,6 +16,8 @@ Manage `/container` entries by configured name.
 | `remove_container` | Removes only when the RouterOS entry is clearly stopped; this tool is destructive. |
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
+
+The listing omits `env-current`, `config-json`, default command metadata and `healthcheck-status`; those fields can expose environment values, image secrets, or arbitrary probe output.
 
 Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.
 

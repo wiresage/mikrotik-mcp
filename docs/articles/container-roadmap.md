@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 完成单测验证；P1 配置资源、常用运行属性和健康检查已实现；P2 生命周期及已文档化镜像操作已覆盖。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts 和 tmpfs 管理；`check-update` 未见于官方 7.25 CLI reference，shell、devices/privileged 属性、网络配置及设备集成验证仍未实现。
+- **当前状态：P0 完成单测验证；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期及已文档化镜像操作已覆盖。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts 和 tmpfs 管理；`check-update` 未见于官方 7.25 CLI reference，shell、devices/privileged 属性、网络配置及设备集成验证仍未实现。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
