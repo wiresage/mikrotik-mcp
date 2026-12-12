@@ -1,4 +1,4 @@
-"""Integration tests for MikroTik user management using testcontainers."""
+"""Integration tests for MikroTik user, veth, and container management."""
 
 import asyncio
 import os
@@ -20,6 +20,14 @@ from mcp_mikrotik.scope.interfaces.veth import (
     mikrotik_list_veth_interfaces,
     mikrotik_remove_veth_interface,
     mikrotik_update_veth_interface,
+)
+from mcp_mikrotik.scope.container.container import (
+    mikrotik_create_container,
+    mikrotik_list_containers,
+    mikrotik_remove_container,
+    mikrotik_run_container_command,
+    mikrotik_start_container,
+    mikrotik_stop_container,
 )
 from mcp_mikrotik.connector import execute_mikrotik_command
 
@@ -304,3 +312,90 @@ class TestMikroTikUserIntegration:
             if name in current:
                 removed = asyncio.run(mikrotik_remove_veth_interface(ctx, name=name))
                 assert "removed" in removed.lower(), removed
+
+    def test_05_container_remote_image_lifecycle_and_bounded_command(self, mikrotik_container):
+        """Exercise remote image pull, start/stop, and one-shot execution on RouterOS 7.25.3."""
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        suffix = uuid.uuid4().hex[:10]
+        veth_name = f"mcp-ct-{suffix}"
+        container_name = f"mcp-ct-{suffix}"
+        veth_created = False
+        container_created = False
+        try:
+            created_veth = asyncio.run(mikrotik_create_veth_interface(
+                ctx, name=veth_name, comment="MCP container lifecycle integration"
+            ))
+            assert "created" in created_veth.lower(), created_veth
+            veth_created = True
+
+            created = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=container_name,
+                interfaces=[veth_name],
+                remote_image="docker.io/library/busybox:1.36",
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in created.lower(), created
+            container_created = True
+
+            started = asyncio.run(mikrotik_start_container(ctx, name=container_name))
+            assert "request accepted" in started.lower(), started
+
+            deadline = time.monotonic() + 300
+            observed = ""
+            while time.monotonic() < deadline:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    break
+                if re.search(r"(?i)status=(?:error|failed)", observed):
+                    pytest.fail(f"RouterOS failed to start the test container:\n{observed}")
+                time.sleep(5)
+            else:
+                pytest.fail(f"Container did not become running within five minutes:\n{observed}")
+
+            command_result = asyncio.run(mikrotik_run_container_command(
+                ctx, name=container_name, command="echo integration-ok", timeout_seconds=10
+            ))
+            assert "integration-ok" in command_result, command_result
+
+            stopped = asyncio.run(mikrotik_stop_container(ctx, name=container_name))
+            assert "request accepted" in stopped.lower(), stopped
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=stopped", observed) or re.search(
+                    r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+                ):
+                    break
+                time.sleep(2)
+            else:
+                pytest.fail(f"Container did not stop within one minute:\n{observed}")
+        finally:
+            if container_created:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    asyncio.run(mikrotik_stop_container(ctx, name=container_name))
+                current = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if container_name in current:
+                    removed = asyncio.run(mikrotik_remove_container(ctx, name=container_name))
+                    assert "removed" in removed.lower(), removed
+            if veth_created:
+                current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
+                if veth_name in current:
+                    removed = asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))
+                    assert "removed" in removed.lower(), removed
