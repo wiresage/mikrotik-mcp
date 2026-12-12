@@ -13,7 +13,7 @@ Manage RouterOS containers by configured name. The area contains the core lifecy
 - `set_container_serial_passthrough` — enable or clear the documented `serial0` mapping on a stopped container; this dangerous operation requires the RouterOS serial console to be freed manually first.
 - `check_container_prerequisites`, `check_container_networking` and `inspect_container_firewall` — inspect deployment prerequisites and network configuration without making changes.
 - `plan_container_networking` — generate a bridge and optional IPv4 masquerade command preview; it never sends configuration to the router.
-- `remove_container` — remove only after RouterOS reports the target is stopped.
+- `remove_container` — remove only after RouterOS reports the target is stopped or in the non-running download/extract failed state.
 - [Container lifecycle](container.md) — discovery, creation, supported settings, start/stop and removal.
 - [Global settings](config.md) — read/update registry URL, extraction path, memory high limit, and registry credentials.
 - [Environment lists](envs.md) — add, update, list and remove environment variable entries; values are never returned.
@@ -25,7 +25,7 @@ Container names and veth interface names are validated before command constructi
 
 The `container` package must be installed and container mode enabled in device-mode. RouterOS requires physical confirmation to enable the feature; these tools do not enable it. Third-party images execute on the router and can increase the attack surface. Check image provenance, CPU architecture, available storage and network exposure before creating or starting one.
 
-Removal is destructive and is blocked unless the returned entry clearly shows a stopped state. The firewall inspection returns exact interface/address matches for review; it does not prove traffic reachability or evaluate the complete rule set. `privileged` is deliberately unsupported. See the [implementation assessment and roadmap](../../articles/container-roadmap.md) for remaining work.
+Removal is destructive and is blocked unless the returned entry clearly shows a stopped or non-running download/extract failed state. The firewall inspection returns exact interface/address matches for review; it does not prove traffic reachability or evaluate the complete rule set. `privileged` is deliberately unsupported. See the [implementation assessment and roadmap](../../articles/container-roadmap.md) for remaining work.
 
 ## RouterOS references
 

@@ -811,9 +811,10 @@ async def mikrotik_remove_container(
     if not has_item_rows(state):
         return f"Container '{name}' not found."
     stopped = "status=stopped" in state.lower() or bool(re.search(r"^\s*\d+\s+S(?:\s|$)", state, re.MULTILINE))
+    failed = "status=failed" in state.lower() or bool(re.search(r"^\s*\d+\s+F(?:\s|$)", state, re.MULTILINE))
     active = bool(re.search(r"^\s*\d+\s+[RNTCEH](?:\s|$)", state, re.MULTILINE))
-    if active or not stopped:
-        return f"Container '{name}' is not confirmed stopped. Stop it before removing it."
+    if active or not (stopped or failed):
+        return f"Container '{name}' is not confirmed stopped or failed. Stop it before removing it."
     result = await execute_mikrotik_command(f"{_MENU} remove [find where {where}]", ctx, device=device)
     if refused(result):
         return f"Failed to remove container '{name}': {result.strip()}"

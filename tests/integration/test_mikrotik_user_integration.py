@@ -1,10 +1,17 @@
 """Integration tests for MikroTik user, veth, and container management."""
 
 import asyncio
+import base64
+import gzip
+import hashlib
+import io
+import json
 import os
 import re
 import subprocess
+import tempfile
 import time
+import tarfile
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 
@@ -30,6 +37,7 @@ from mcp_mikrotik.scope.container.container import (
     mikrotik_stop_container,
 )
 from mcp_mikrotik.connector import execute_mikrotik_command
+from mcp_mikrotik.scope.system.backup import mikrotik_upload_file
 
 
 def _make_ctx():
@@ -53,6 +61,49 @@ def _docker_available() -> bool:
         return result.returncode == 0
     except Exception:
         return False
+
+
+def _convert_oci_to_docker_archive(source: str, destination: str) -> None:
+    """Write a single-platform Docker archive from Docker 29's OCI image-store export."""
+    with tarfile.open(source, "r:*") as oci_archive:
+        index = json.load(oci_archive.extractfile("index.json"))
+        descriptor = next(
+            item for item in index["manifests"]
+            if item.get("platform", {}).get("os") == "linux"
+            and item.get("platform", {}).get("architecture") == "amd64"
+            and item.get("annotations", {}).get("vnd.docker.reference.type") != "attestation-manifest"
+        )
+        manifest_path = f"blobs/sha256/{descriptor['digest'].split(':', 1)[1]}"
+        image_manifest = json.load(oci_archive.extractfile(manifest_path))
+        config_digest = image_manifest["config"]["digest"].split(":", 1)[1]
+        config_name = f"{config_digest}.json"
+        config_bytes = oci_archive.extractfile(f"blobs/sha256/{config_digest}").read()
+        docker_layers = []
+        layer_bytes = []
+        for number, layer in enumerate(image_manifest["layers"]):
+            blob_digest = layer["digest"].split(":", 1)[1]
+            blob = oci_archive.extractfile(f"blobs/sha256/{blob_digest}").read()
+            if layer["mediaType"].endswith("+gzip"):
+                blob = gzip.decompress(blob)
+            expected_diff_id = json.loads(config_bytes)["rootfs"]["diff_ids"][number].split(":", 1)[1]
+            if hashlib.sha256(blob).hexdigest() != expected_diff_id:
+                raise ValueError("OCI layer content does not match its image config")
+            layer_path = f"layer-{number}/layer.tar"
+            docker_layers.append(layer_path)
+            layer_bytes.append((layer_path, blob))
+
+    image = [{"Config": config_name, "RepoTags": ["busybox:1.36"], "Layers": docker_layers}]
+    repositories = {"busybox": {"1.36": config_digest}}
+    with tarfile.open(destination, "w") as docker_archive:
+        for name, content in (
+            ("manifest.json", json.dumps(image).encode()),
+            ("repositories", json.dumps(repositories).encode()),
+            (config_name, config_bytes),
+            *layer_bytes,
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(content)
+            docker_archive.addfile(info, io.BytesIO(content))
 
 
 # One boot attempt is given BOOT_WAIT_ATTEMPTS polls of about ten seconds each; a healthy RouterOS under
@@ -349,6 +400,22 @@ class TestMikroTikUserIntegration:
             assert "was created" in created.lower(), created
             container_created = True
 
+            deadline = time.monotonic() + 300
+            observed = ""
+            while time.monotonic() < deadline:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=stopped", observed) or re.search(
+                    r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+                ):
+                    break
+                if re.search(r"(?i)status=(?:error|failed)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+F(?:\s|$)", observed
+                ):
+                    pytest.fail(f"RouterOS failed to pull the test image:\n{observed}")
+                time.sleep(5)
+            else:
+                pytest.fail(f"RouterOS did not finish pulling the image within five minutes:\n{observed}")
+
             started = asyncio.run(mikrotik_start_container(ctx, name=container_name))
             assert "request accepted" in started.lower(), started
 
@@ -399,3 +466,149 @@ class TestMikroTikUserIntegration:
                 if veth_name in current:
                     removed = asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))
                     assert "removed" in removed.lower(), removed
+
+    def test_06_container_archive_upload_import_and_run(self, mikrotik_container):
+        """Upload a Docker archive over SFTP and import it with the RouterOS file property."""
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        suffix = uuid.uuid4().hex[:10]
+        veth_name = f"mcp-file-{suffix}"
+        container_name = f"mcp-file-{suffix}"
+        archive_name = f"mcp-file-{suffix}.tar"
+        veth_created = False
+        container_created = False
+        archive_uploaded = False
+        try:
+            with tempfile.TemporaryDirectory(prefix="mikrotik-container-image-") as directory:
+                archive_path = os.path.join(directory, archive_name)
+                oci_path = os.path.join(directory, f"oci-{archive_name}")
+                subprocess.run(
+                    ["docker", "pull", "--platform", "linux/amd64", "busybox:1.36"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                subprocess.run(
+                    ["docker", "save", "--platform", "linux/amd64", "--output", oci_path, "busybox:1.36"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                _convert_oci_to_docker_archive(oci_path, archive_path)
+                with open(archive_path, "rb") as archive_file:
+                    archive = archive_file.read()
+
+            uploaded = asyncio.run(mikrotik_upload_file(
+                ctx,
+                filename=archive_name,
+                content_base64=base64.b64encode(archive).decode("ascii"),
+            ))
+            assert "uploaded successfully" in uploaded.lower(), uploaded
+            archive_uploaded = True
+
+            created_veth = asyncio.run(mikrotik_create_veth_interface(
+                ctx, name=veth_name, comment="MCP container archive integration"
+            ))
+            assert "created" in created_veth.lower(), created_veth
+            veth_created = True
+
+            created = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=container_name,
+                interfaces=[veth_name],
+                image_file=archive_name,
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in created.lower(), created
+            container_created = True
+
+            deadline = time.monotonic() + 300
+            observed = ""
+            while time.monotonic() < deadline:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=stopped", observed) or re.search(
+                    r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+                ):
+                    break
+                if re.search(r"(?i)status=(?:error|failed)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+F(?:\s|$)", observed
+                ):
+                    pytest.fail(f"RouterOS failed to import the test archive:\n{observed}")
+                time.sleep(5)
+            else:
+                pytest.fail(f"RouterOS did not finish importing the archive within five minutes:\n{observed}")
+
+            started = asyncio.run(mikrotik_start_container(ctx, name=container_name))
+            assert "request accepted" in started.lower(), started
+
+            deadline = time.monotonic() + 300
+            observed = ""
+            while time.monotonic() < deadline:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    break
+                if re.search(r"(?i)status=(?:error|failed)", observed):
+                    pytest.fail(f"RouterOS failed to start the imported test container:\n{observed}")
+                time.sleep(5)
+            else:
+                pytest.fail(f"Imported container did not become running within five minutes:\n{observed}")
+
+            command_result = asyncio.run(mikrotik_run_container_command(
+                ctx, name=container_name, command="echo archive-import-ok", timeout_seconds=10
+            ))
+            assert "archive-import-ok" in command_result, command_result
+        finally:
+            if container_created:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    stopped = asyncio.run(mikrotik_stop_container(ctx, name=container_name))
+                    if "failed to stop" in stopped.lower():
+                        print(f"Warning: Container cleanup stop failed: {stopped}")
+                deadline = time.monotonic() + 60
+                confirmed_stopped = False
+                confirmed_failed = False
+                while time.monotonic() < deadline:
+                    observed = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                    if re.search(r"(?i)status=stopped", observed) or re.search(
+                        r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+                    ):
+                        confirmed_stopped = True
+                        break
+                    if re.search(r"(?i)status=failed", observed) or re.search(
+                        r"(?m)^\s*\d+\s+F(?:\s|$)", observed
+                    ):
+                        confirmed_failed = True
+                        break
+                    time.sleep(2)
+                if confirmed_stopped or confirmed_failed:
+                    removed = asyncio.run(mikrotik_remove_container(ctx, name=container_name))
+                    if "removed" not in removed.lower():
+                        print(f"Warning: Container cleanup removal failed: {removed}")
+            if veth_created:
+                current = asyncio.run(mikrotik_list_containers(ctx, name=container_name))
+                if container_name not in current:
+                    current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
+                if container_name not in current and veth_name in current:
+                    removed = asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))
+                    assert "removed" in removed.lower(), removed
+            if archive_uploaded:
+                result = asyncio.run(execute_mikrotik_command(
+                    f'/file remove [find where name="{archive_name}"]', ctx
+                ))
+                assert not result.strip(), result

@@ -19,7 +19,7 @@ Manage `/container` entries by configured name.
 | `update_container_image` | Replaces the configured image with the current repository version. |
 | `save_container_image` | Saves the named container to an OCI archive on the router; optionally commits root-directory changes and image settings into the archive. |
 | `run_container_command` | Runs one non-interactive command in a running container, with a RouterOS timeout and a 32 KiB SSH output cap. |
-| `remove_container` | Removes only when the RouterOS entry is clearly stopped; this tool is destructive. |
+| `remove_container` | Removes a container only when RouterOS confirms it is stopped or in the non-running download/extract failed state; this tool is destructive. |
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
 

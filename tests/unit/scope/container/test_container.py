@@ -373,6 +373,13 @@ def test_remove_container_checks_absence_after_success(ctx, monkeypatch):
     assert executor.commands[-1][0] == '/container print count-only where name="dns"'
 
 
+def test_remove_container_allows_routeros_download_extract_failed_state(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: F - DOWNLOAD/EXTRACT FAILED\n 0 F name="dns" status=failed\n', "", "0")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    assert call(module.mikrotik_remove_container, ctx, name="dns") == "Container 'dns' removed."
+    assert executor.commands[2][0] == '/container remove [find where name="dns"]'
+
+
 def test_start_reports_state_without_claiming_running(ctx, monkeypatch):
     executor = Executor("1", "", 'Flags: X\n 0 N name="dns" status=starting\n')
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)

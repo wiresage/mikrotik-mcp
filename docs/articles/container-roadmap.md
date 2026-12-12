@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查、网络检查/预览和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、直接环境变量、镜像传输控制、单个直接 mount、env/mount 列表、healthcheck、hosts、tmpfs、default-dns、SHM/停止策略、归档存在性/设备架构检查、只读 veth/bridge/IP 核查、基于接口/地址的 firewall 规则检索和受限 `serial0` 透传；`privileged` 按项目要求明确不实现，`check-update` 未见于官方 7.25 CLI reference，完整 devices 参数支持、网络变更及设备集成验证仍未完成。Firewall 检索不等于完整策略分析或端到端连通性判定。
+- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查、网络检查/预览和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止或明确失败态确认后删除，以及全局配置、直接环境变量、镜像传输控制、单个直接 mount、env/mount 列表、healthcheck、hosts、tmpfs、default-dns、SHM/停止策略、归档存在性/设备架构检查、只读 veth/bridge/IP 核查、基于接口/地址的 firewall 规则检索和受限 `serial0` 透传；`privileged` 按项目要求明确不实现，`check-update` 未见于官方 7.25 CLI reference，完整 devices 参数支持、网络变更及设备集成验证仍未完成。Firewall 检索不等于完整策略分析或端到端连通性判定。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -43,7 +43,7 @@
 | P0 | 建立 `scope/container/`、app 注册、area charter 和参考页骨架 | 符合仓库 layout 规则；文档、manifest 和注册同步提交 |
 | P0 | 容器列表、详情/状态 | 已实现列表和按名称查找；对 `print detail` 的 Flags legend 正确判断空结果；全局配置读取排在 P1 |
 | P0 | 安全共用层：容器选择器、校验和写结果确认 | 不将 print 序号当作跨连接稳定 id；名称/路径/数字/枚举校验；任何写命令的 stdout 都按拒绝处理并确认落地 |
-| P0 | 创建、修改、删除容器基础工具 | 已实现：`add` 支持 remote-image/file；set/remove 先确认目标存在；delete 使用 `DESTRUCTIVE` 并要求确认停止态 |
+| P0 | 创建、修改、删除容器基础工具 | 已实现：`add` 支持 remote-image/file；set/remove 先确认目标存在；delete 使用 `DESTRUCTIVE` 并确认 stopped 或 download/extract failed 状态 |
 | P0 | start / stop 和状态验证 | 已实现：start/stop 使用幂等写注解；识别拒绝并读取操作后的状态；响应不会把请求接受误报为已运行 |
 | P0 | 单元测试覆盖与拒绝测试 | 已添加精确命令、拒绝、缺失、空列表、输入校验与停止态测试；新增写工具纳入全局写真实性测试 |
 | P1 | `/container/config` 读取与安全修改 | 已实现 registry URL、tmpdir、layer-dir、memory-high、memory-max、swap-max、username/password；密码永不回读，命令和通知显式脱敏；swap 仍须设备侧 device-mode 前置配置 |
@@ -67,7 +67,8 @@
 - **2026-12-13，集成验证：** 启动 Docker Desktop 后，`uv run pytest -m integration -q` 得到 3 passed、1 skipped；现有用户管理集成通过，veth 用例因隔离 RouterOS 镜像没有启用 `container` 包而跳过。新 veth 生命周期和 direct mount 尚未得到设备实测证明。
 - **2026-12-13，网络预览阶段后复验：** `uv run pytest -m integration -q` 再次得到 3 passed、1 skipped（228.44 秒）；跳过仍是测试镜像没有启用 `container` 包。新增 `plan_container_networking` 是纯本地命令预览，未对路由器执行变更，不依赖设备集成覆盖。
 - **2026-12-13，本地 7.25.3 集成镜像验证：** 新建 `mikrotik-mcp/routeros:7.25.3-container`，以官方 install-image 中的 x86 `14.npk` 与单独的 `container-7.25.3.npk` 做字节一致性校验；按 package 上传/重启流程安装 container 包，并通过 CHR Stop/Start 确认 device-mode。最终读回 RouterOS 7.25.3、container package 7.25.3、`container: yes`。使用本地镜像运行集成测试得到 **4 passed**，包含 veth 创建、读取、属性更新与清理。复现步骤见 [`tests/integration/routeros-image/README.md`](../../tests/integration/routeros-image/README.md)。
-- **2026-12-13，容器生命周期集成验证：** 在现有 7.25.3 CHR 镜像上新增端到端用例，通过远程拉取 `busybox:1.36` 验证 `/container` 创建、start 状态读取、有界 `shell` 单次命令、stop 状态读取和清理。BusyBox 默认命令会立即退出，因此测试以 `sleep 600` 保持容器运行；先后单项复验与完整集成组均通过，完整组结果 **5 passed**。这确认 CHR 上的远程镜像拉取与基本生命周期可用；本地归档上传、env/mount 持久化、save/repull/update、超时和实体设备行为仍待验证。
+- **2026-12-13，容器生命周期集成验证：** 在现有 7.25.3 CHR 镜像上新增端到端用例，通过远程拉取 `busybox:1.36` 验证 `/container` 创建、start 状态读取、有界 `shell` 单次命令、stop 状态读取和清理。BusyBox 默认命令会立即退出，因此测试以 `sleep 600` 保持容器运行；单项复验与完整集成组均通过，完整组结果 **5 passed**。这确认 CHR 上的远程镜像拉取与基本生命周期可用。
+- **2026-12-13，本地归档上传与导入验证：** 新增集成用例用 Docker 29 导出 amd64 BusyBox 镜像，将 OCI image-store 内容转换为单平台 Docker archive，经 `upload_file` 上传，再用 `/container add file=...` 导入、启动并运行有界命令，最后清理容器、veth 和归档；7.25.3 CHR 单项验证通过。未经筛选的 Docker 29 多平台 OCI archive 在该 RouterOS 上进入 `DOWNLOAD/EXTRACT FAILED`，因此测试显式生成兼容的单平台 Docker archive。该失败状态也暴露删除工具未接受 RouterOS 的 `F` 终态；现已将明确的下载/解压失败状态视为非运行态并补充单测。env/mount 持久化、save/repull/update、命令超时和实体设备行为仍待验证。
 - 连接的实体 RouterOS 7.25.3 设备已确认安装 `container` 包，但当前没有 veth；其 MCP 连接只提供结构化只读工具。本地 x86 CHR 已验证 `/interface/veth` 生命周期及远程镜像的基本容器生命周期；物理 RouterBOARD、不同架构和其真实网络拓扑仍需补验。
 
 ### 建议交付切片
