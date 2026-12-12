@@ -36,10 +36,12 @@ Image repull and update replace image data and may take time; use them only for 
 ## Before creating a container
 
 - Install the RouterOS `container` package and have an administrator enable container mode in device-mode. Enabling it requires physical confirmation; the MCP tools do not attempt it.
-- Confirm an `/interface/veth` exists and the image supports the router CPU architecture.
+- Confirm an `/interface/veth` exists and the image archive supports the router CPU architecture. `check_container_prerequisites` reports the RouterOS architecture but cannot infer the archive's target architecture.
 - Prefer attached storage for `root_dir` and image extraction. Check free space before pulling or importing a large image.
 - Review image provenance and network exposure. Third-party container code executes on the router.
-- For `image_file`, upload a compatible archive to the router first using an approved file transfer method.
+- For `image_file`, upload a compatible OCI archive to the router first using `upload_file` or another approved transfer method. Build/select it for the reported device architecture (for example with Podman `--arch=arm64` on an arm64 device); container creation refuses to proceed if the archive path is missing.
 - For multiple interfaces, verify the veths and their bridge/network configuration first. This tool does not create or attach veth interfaces.
 
 The create tool does not configure bridges, addresses, NAT or firewall rules. Those changes span other RouterOS areas and must be configured separately.
+
+The RouterOS `privileged` property is deliberately unsupported in this project.

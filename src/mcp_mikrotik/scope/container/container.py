@@ -228,6 +228,7 @@ async def mikrotik_check_container_prerequisites(
     interfaces: List[str],
     env_lists: Optional[List[str]] = None,
     mount_lists: Optional[List[str]] = None,
+    image_file: Optional[str] = None,
     device: Optional[str] = None,
 ) -> str:
     """Checks RouterOS container prerequisites without changing device configuration."""
@@ -238,6 +239,8 @@ async def mikrotik_check_container_prerequisites(
     for field, values in (("env_lists", env_lists), ("mount_lists", mount_lists)):
         if values is not None and (not values or any(not valid_list(value) for value in values) or len(set(values)) != len(values)):
             return f"Error: {field} must contain unique valid list names."
+    if image_file is not None and not _valid_path(image_file):
+        return "Error: invalid RouterOS image archive path."
 
     await ctx.info("Checking RouterOS container prerequisites")
     results = []
@@ -276,6 +279,26 @@ async def mikrotik_check_container_prerequisites(
             results.append(f"veth {interface}: not found")
         else:
             results.append(f"veth {interface}: present")
+
+    if image_file is not None:
+        archive_result = await execute_mikrotik_command(
+            f'/file print count-only where name="{ros_quoted(image_file)}"', ctx, device=device
+        )
+        archive_count = _count_result(archive_result)
+        if archive_count is None:
+            results.append(f"image archive {image_file}: unable to determine")
+        elif archive_count == 0:
+            results.append(f"image archive {image_file}: not found; upload it before container creation")
+        else:
+            results.append(f"image archive {image_file}: present")
+        resource = await execute_mikrotik_command(
+            "/system resource print proplist=architecture-name", ctx, device=device
+        )
+        architecture = re.search(r"(?i)architecture-name=([^\s]+)", resource)
+        results.append(
+            f"device architecture: {architecture.group(1) if architecture else 'unable to determine'}; "
+            "ensure the uploaded image archive was built for this architecture"
+        )
 
     for menu, values in (("/container/envs", env_lists), ("/container/mounts", mount_lists)):
         if values is None:
@@ -379,6 +402,16 @@ async def mikrotik_create_container(
     where = _where(name)
     if not await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
         return f"Container '{name}' already exists."
+
+    if image_file:
+        archive_count = await execute_mikrotik_command(
+            f'/file print count-only where name="{ros_quoted(image_file)}"', ctx, device=device
+        )
+        count = _count_result(archive_count)
+        if count is None:
+            return f"Could not confirm that image archive '{image_file}' exists on the RouterOS device."
+        if count == 0:
+            return f"Image archive '{image_file}' not found on the RouterOS device; upload it before creating the container."
 
     image_property = f"remote-image={remote_image}" if remote_image else f"file={image_file}"
     command = f"{_MENU} add name={name} interface={','.join(interfaces)} {image_property}"

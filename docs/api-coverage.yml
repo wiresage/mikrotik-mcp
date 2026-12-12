@@ -178,6 +178,7 @@ menus:
       image or local archive, common runtime/resource settings, start/stop and
       removal of containers confirmed stopped, selected lifecycle commands and
       image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned.
+      The privileged property is intentionally excluded by project policy.
     manual_paths: [/container, /container/save]
     commands:
       add:

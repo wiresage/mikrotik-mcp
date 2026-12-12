@@ -19,7 +19,7 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned. The privileged property is intentionally excluded by project policy.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`

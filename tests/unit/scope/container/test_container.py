@@ -68,12 +68,14 @@ def test_list_containers_filters_by_exact_name(ctx, monkeypatch):
     ({"image_file": "disk1/images/alpine.tar"}, "file=disk1/images/alpine.tar"),
 ])
 def test_create_container_verifies_creation(ctx, monkeypatch, image_args, expected):
-    executor = Executor("0", "")
+    answers = ("0", "1", "", "1") if "image_file" in image_args else ("0", "", "1")
+    executor = Executor(*answers)
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"], **image_args)
     assert "was created" in result
     assert executor.commands[0] == ('/container print count-only where name="alpine"', None)
-    assert expected in executor.commands[1][0]
+    expected_command_index = 2 if "image_file" in image_args else 1
+    assert expected in executor.commands[expected_command_index][0]
     assert executor.commands[-1] == ('/container print count-only where name="alpine"', None)
 
 
@@ -150,6 +152,17 @@ def test_create_container_reports_routeros_refusal(ctx, monkeypatch):
     result = call(module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"], remote_image="alpine")
     assert "Failed to create" in result
     assert "not enough permissions" in result
+    assert len(executor.commands) == 2
+
+
+def test_create_container_requires_uploaded_archive(ctx, monkeypatch):
+    executor = Executor("0", "0")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="alpine", interfaces=["veth1"],
+        image_file="disk1/images/alpine.tar",
+    )
+    assert "upload it before creating" in result
     assert len(executor.commands) == 2
 
 
@@ -336,6 +349,21 @@ def test_prerequisite_check_validates_names_before_reading(ctx, monkeypatch):
     result = call(module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth; reboot"])
     assert result.startswith("Error:")
     assert executor.commands == []
+
+
+def test_prerequisite_check_reports_archive_and_device_architecture(ctx, monkeypatch):
+    executor = Executor(
+        'Flags: X\n 0 name="container" version="7.25.3"\n', "container=yes", "1", "1", "architecture-name=arm64"
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth1"],
+        image_file="disk1/images/app.tar",
+    )
+    assert "image archive disk1/images/app.tar: present" in result
+    assert "device architecture: arm64" in result
+    assert executor.commands[-2][0] == '/file print count-only where name="disk1/images/app.tar"'
+    assert executor.commands[-1][0] == "/system resource print proplist=architecture-name"
 
 
 def test_run_container_command_requires_running_target_and_caps_output(ctx, monkeypatch):
