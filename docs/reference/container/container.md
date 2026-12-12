@@ -8,8 +8,8 @@ Manage `/container` entries by configured name.
 | `check_container_prerequisites` | Checks container package, device-mode container permission, named veths and optional env/mount lists without changing the router. |
 | `check_container_networking` | Inspects veth settings, bridge-port membership, and IPv4/IPv6 addresses for named interfaces. |
 | `inspect_container_firewall` | Lists IPv4/IPv6 NAT and filter rules matching supplied interfaces or IP addresses/networks. |
-| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
-| `update_container` | Updates interfaces, startup/logging/comment, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts image transfer controls, comment, direct environment values, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `update_container` | Updates interfaces, image transfer controls, startup/logging/comment, direct environment values, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `set_container_serial_passthrough` | Enables or clears the documented `serial0` device mapping; other device mappings are refused. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
 | `restart_container` | Restarts a running container and reports its observed state. |
@@ -23,6 +23,8 @@ Manage `/container` entries by configured name.
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
 
 The listing omits `env-current`, `config-json`, default command metadata and `healthcheck-status`; those fields can expose environment values, image secrets, or arbitrary probe output.
+
+Direct `environment` entries use RouterOS `/container` `env` configuration. Values are RouterOS-escaped, redacted from command logs/notifications and omitted from readback; use `/container/envs` lists when you want to share variables across containers. `comment` is quoted. `check_certificate` and `ignore_remote_image_change` map to RouterOS image transfer controls.
 
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
 

@@ -2,7 +2,7 @@
 
 import re
 from ipaddress import ip_address, ip_network
-from typing import Annotated, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
 from mcp.server.mcpserver import Context
 from pydantic import Field
@@ -20,6 +20,7 @@ _INTERFACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,62}$")
 _IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}$")
 _PATH_RE = re.compile(r"^[A-Za-z0-9_./-]{1,255}$")
 _HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+_ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 _DURATION_RE = re.compile(r"^[0-9]+(?:ms|s|m|h|d)$")
 _CLOCK_DURATION_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$")
 _TMPFS_RE = re.compile(r"^[1-9][0-9]*(?:K|M|G)@/[A-Za-z0-9_./-]+$")
@@ -30,6 +31,7 @@ _MAX_CONTAINER_COMMAND_OUTPUT = 32_768
 # Never dump `env-current` or `config-json`: both can contain image secrets.
 _SAFE_PROPLIST = (
     "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
+    "check-certificate,ignore-remote-image-change,"
     "layer-dir,dns,envlists,mountlists,user,cpu-list,memory-high,memory-max,swap-max,restart-policy,restart-interval,"
     "restart-max-count,stop-on-unhealthy,default-dns,shm-size,stop-signal,stop-time,"
     "memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id,devices"
@@ -46,6 +48,27 @@ def _where(name: str) -> str:
 
 def _valid_path(path: str) -> bool:
     return bool(_PATH_RE.fullmatch(path)) and ".." not in path.split("/")
+
+
+def _environment_property(values: Optional[Dict[str, str]]) -> tuple[Optional[str], list[str], Optional[str]]:
+    if values is None:
+        return None, [], None
+    if not values or len(values) > 64:
+        return None, [], "Error: environment must contain between one and 64 entries."
+    pairs = []
+    redactions = []
+    total_length = 0
+    for key, value in values.items():
+        if not _ENV_KEY_RE.fullmatch(key) or len(value) > 4096:
+            return None, [], "Error: environment keys must be valid names and values cannot exceed 4096 characters."
+        escaped = ros_quoted(value)
+        pairs.append(f'{key}="{escaped}"')
+        if value:
+            redactions.extend((value, escaped))
+            total_length += len(escaped)
+    if total_length > 16384:
+        return None, [], "Error: combined environment values cannot exceed 16384 escaped characters."
+    return f"env={','.join(pairs)}", redactions, None
 
 
 def _count_result(result: str) -> Optional[int]:
@@ -422,6 +445,10 @@ async def mikrotik_create_container(
     root_dir: Optional[str] = None,
     start_on_boot: bool = False,
     logging: bool = False,
+    comment: Optional[str] = None,
+    check_certificate: Optional[bool] = None,
+    ignore_remote_image_change: Optional[bool] = None,
+    environment: Optional[Dict[str, str]] = None,
     hostname: Optional[str] = None,
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
@@ -487,6 +514,9 @@ async def mikrotik_create_container(
     )
     if error:
         return error
+    environment_property, environment_redactions, environment_error = _environment_property(environment)
+    if environment_error:
+        return environment_error
 
     await ctx.info(f"Creating container: name={name}, interfaces={','.join(interfaces)}")
     where = _where(name)
@@ -509,10 +539,19 @@ async def mikrotik_create_container(
         command += f" root-dir={root_dir}"
     command += f" start-on-boot={'yes' if start_on_boot else 'no'}"
     command += f" logging={'yes' if logging else 'no'}"
+    if comment is not None:
+        command += f' comment="{ros_quoted(comment)}"'
+    if check_certificate is not None:
+        command += f" check-certificate={'yes' if check_certificate else 'no'}"
+    if ignore_remote_image_change is not None:
+        command += f" ignore-remote-image-change={'yes' if ignore_remote_image_change else 'no'}"
+    if environment_property:
+        command += f" {environment_property}"
     if runtime:
         command += " " + " ".join(runtime)
     redact = [value for value in (entrypoint, cmd, healthcheck_cmd) if value]
     redact.extend(ros_quoted(value) for value in (entrypoint, cmd, healthcheck_cmd) if value)
+    redact.extend(environment_redactions)
     result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
         detail = redact_sensitive_text(result.strip(), redact)
@@ -532,6 +571,9 @@ async def mikrotik_update_container(
     logging: Optional[bool] = None,
     comment: Optional[str] = None,
     interfaces: Optional[List[str]] = None,
+    check_certificate: Optional[bool] = None,
+    ignore_remote_image_change: Optional[bool] = None,
+    environment: Optional[Dict[str, str]] = None,
     hostname: Optional[str] = None,
     domain_name: Optional[str] = None,
     workdir: Optional[str] = None,
@@ -574,6 +616,15 @@ async def mikrotik_update_container(
         updates.append(f"logging={'yes' if logging else 'no'}")
     if comment is not None:
         updates.append(f'comment="{ros_quoted(comment)}"')
+    if check_certificate is not None:
+        updates.append(f"check-certificate={'yes' if check_certificate else 'no'}")
+    if ignore_remote_image_change is not None:
+        updates.append(f"ignore-remote-image-change={'yes' if ignore_remote_image_change else 'no'}")
+    environment_property, environment_redactions, environment_error = _environment_property(environment)
+    if environment_error:
+        return environment_error
+    if environment_property:
+        updates.append(environment_property)
     if interfaces is not None:
         if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
             return "Error: provide one or more valid veth interface names."
@@ -609,6 +660,7 @@ async def mikrotik_update_container(
     command = f"{_MENU} set [find where {where}] {' '.join(updates)}"
     redact = [value for value in (entrypoint, cmd, healthcheck_cmd) if value]
     redact.extend(ros_quoted(value) for value in (entrypoint, cmd, healthcheck_cmd) if value)
+    redact.extend(environment_redactions)
     result = await execute_mikrotik_command(command, ctx, device=device, redact=redact or None)
     if refused(result):
         detail = redact_sensitive_text(result.strip(), redact)

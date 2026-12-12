@@ -120,6 +120,61 @@ def test_create_container_sets_runtime_properties(ctx, monkeypatch):
     assert 'stop-signal=9 stop-time="00:00:15"' in command
 
 
+def test_create_container_supports_documented_transfer_controls_and_comment(ctx, monkeypatch):
+    executor = Executor("0", "", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", comment='built for "router"',
+        check_certificate=True, ignore_remote_image_change=False,
+    )
+    command = executor.commands[1][0]
+    assert "was created" in result
+    assert 'comment="built for \\\"router\\\""' in command
+    assert "check-certificate=yes" in command
+    assert "ignore-remote-image-change=no" in command
+
+
+def test_create_container_quotes_and_redacts_direct_environment_values(ctx, monkeypatch):
+    executor = Executor("0", "", "1")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", environment={"APP_MODE": "prod", "API_TOKEN": "cost $5"},
+    )
+    command = executor.commands[1][0]
+    assert "was created" in result
+    assert 'env=APP_MODE="prod",API_TOKEN="cost \\$5"' in command
+    assert "cost $5" in executor.options[1]["redact"]
+    assert "cost \\$5" in executor.options[1]["redact"]
+    assert "cost $5" not in str(ctx.messages)
+
+
+@pytest.mark.parametrize("environment", [{}, {"BAD;KEY": "value"}, {"TOKEN": "x" * 5000}])
+def test_create_container_rejects_invalid_direct_environment(ctx, monkeypatch, environment):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", environment=environment,
+    )
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+def test_create_container_redacts_direct_environment_on_routeros_refusal(ctx, monkeypatch):
+    executor = Executor("0", "not enough permissions (9): rejected cost $5")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_create_container, ctx, name="image", interfaces=["veth1"],
+        remote_image="example/app:latest", environment={"API_TOKEN": "cost $5"},
+    )
+    assert "Failed to create" in result
+    assert "cost $5" not in result
+    ctx.info.assert_awaited_once()
+    assert "cost $5" not in str(ctx.info.await_args)
+
+
 def test_runtime_property_validation_prevents_command_execution(ctx, monkeypatch):
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
@@ -255,6 +310,19 @@ def test_update_container_supports_runtime_and_resource_settings(ctx, monkeypatc
     assert executor.commands[1][0] == (
         '/container set [find where name="dns"] interface=veth1,veth2 hostname="resolver" memory-high=100000000 '
         'restart-policy=always stop-on-unhealthy=no'
+    )
+
+
+def test_update_container_supports_documented_transfer_controls(ctx, monkeypatch):
+    executor = Executor("1", "", 'Flags: X\n 0 name="image" check-certificate=yes\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_update_container, ctx, name="image",
+        check_certificate=True, ignore_remote_image_change=True, environment={"MODE": "test"},
+    )
+    assert "settings updated" in result
+    assert executor.commands[1][0] == (
+        '/container set [find where name="image"] check-certificate=yes ignore-remote-image-change=yes env=MODE="test"'
     )
 
 

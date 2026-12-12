@@ -5,8 +5,8 @@ Manage RouterOS containers by configured name. The area contains the core lifecy
 ## Tools
 
 - `list_containers` — list detailed container state, or look up one exact name.
-- `create_container` — create from exactly one remote registry image or uploaded RouterOS image archive.
-- `update_container` — change supported network, runtime, resource, healthcheck and startup properties.
+- `create_container` — create from exactly one remote registry image or uploaded RouterOS image archive with supported image transfer controls, direct environment values, and runtime settings.
+- `update_container` — change supported image transfer controls, environment values, network, runtime, resource, healthcheck and startup properties.
 - `start_container` / `stop_container` — request a lifecycle transition and return the state reported by RouterOS immediately afterward. A start request may still be downloading, extracting or starting.
 - `restart_container`, `kill_container`, `repull_container`, `update_container_image` and `save_container_image` — perform named lifecycle and image operations.
 - `run_container_command` — execute one bounded non-interactive command in a running container.

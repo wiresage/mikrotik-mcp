@@ -19,7 +19,7 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save, bounded one-shot commands, serial0 passthrough and read-only network inspection. Check-update and network changes remain planned. Only the documented serial0:"" device mapping is supported; privileged is intentionally excluded by project policy.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save, bounded one-shot commands, direct environment variables, serial0 passthrough and read-only network inspection. Check-update and network changes remain planned. Only the documented serial0:"" device mapping is supported; privileged is intentionally excluded by project policy.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`, `set_container_serial_passthrough`
