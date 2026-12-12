@@ -10,6 +10,7 @@ Manage RouterOS containers by configured name. The area contains the core lifecy
 - `start_container` / `stop_container` — request a lifecycle transition and return the state reported by RouterOS immediately afterward. A start request may still be downloading, extracting or starting.
 - `restart_container`, `kill_container`, `repull_container`, `update_container_image` and `save_container_image` — perform named lifecycle and image operations.
 - `run_container_command` — execute one bounded non-interactive command in a running container.
+- `set_container_serial_passthrough` — enable or clear the documented `serial0` mapping on a stopped container; this dangerous operation requires the RouterOS serial console to be freed manually first.
 - `check_container_prerequisites`, `check_container_networking` and `inspect_container_firewall` — inspect deployment prerequisites and network configuration without making changes.
 - `remove_container` — remove only after RouterOS reports the target is stopped.
 - [Container lifecycle](container.md) — discovery, creation, supported settings, start/stop and removal.

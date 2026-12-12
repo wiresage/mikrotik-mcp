@@ -34,6 +34,7 @@ def test_container_tools_are_registered():
         "check_container_prerequisites", "run_container_command",
         "check_container_networking",
         "inspect_container_firewall",
+        "set_container_serial_passthrough",
     } <= names
 
 
@@ -146,6 +147,52 @@ def test_advanced_runtime_property_validation_prevents_command_execution(ctx, mo
     )
     assert result.startswith("Error:")
     assert executor.commands == []
+
+
+def test_serial_passthrough_can_be_enabled_and_verified(ctx, monkeypatch):
+    executor = Executor(
+        "1", 'Flags: X\n 0 name="console" status=stopped\n', "",
+        'Flags: X\n 0 name="console" devices=serial0:""\n',
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_set_container_serial_passthrough, ctx, name="console", enabled=True)
+    assert "Serial0 passthrough enabled" in result
+    assert executor.commands[2][0] == '/container set [find where name="console"] devices=serial0:""'
+
+
+def test_serial_passthrough_can_be_cleared_and_verified(ctx, monkeypatch):
+    executor = Executor(
+        "1", 'Flags: X\n 0 name="console" status=stopped devices=serial0:""\n', "",
+        'Flags: X\n 0 name="console"\n',
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_set_container_serial_passthrough, ctx, name="console", enabled=False)
+    assert "Serial0 passthrough cleared" in result
+    assert executor.commands[2][0] == '/container set [find where name="console"] devices=""'
+
+
+def test_serial_passthrough_refuses_unknown_device_mappings(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 name="console" status=stopped devices=kvm:""\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_set_container_serial_passthrough, ctx, name="console", enabled=False)
+    assert "unsupported devices mapping" in result
+    assert len(executor.commands) == 2
+
+
+def test_serial_passthrough_requires_stopped_container(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 R name="console" status=running\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_set_container_serial_passthrough, ctx, name="console", enabled=True)
+    assert "not confirmed stopped" in result
+    assert len(executor.commands) == 2
+
+
+def test_serial_passthrough_reports_routeros_refusal(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 name="console" status=stopped\n', "not enough permissions (9)")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_set_container_serial_passthrough, ctx, name="console", enabled=True)
+    assert "Failed to update serial passthrough" in result
+    assert "not enough permissions" in result
 
 
 def test_create_container_reports_routeros_refusal(ctx, monkeypatch):

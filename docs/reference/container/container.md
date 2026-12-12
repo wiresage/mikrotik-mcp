@@ -10,6 +10,7 @@ Manage `/container` entries by configured name.
 | `inspect_container_firewall` | Lists IPv4/IPv6 NAT and filter rules matching supplied interfaces or IP addresses/networks. |
 | `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `update_container` | Updates interfaces, startup/logging/comment, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
+| `set_container_serial_passthrough` | Enables or clears the documented `serial0` device mapping; other device mappings are refused. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
 | `restart_container` | Restarts a running container and reports its observed state. |
 | `kill_container` | Sends an explicitly selected Unix signal to the named container process; this can terminate it immediately. |
@@ -26,6 +27,8 @@ The listing omits `env-current`, `config-json`, default command metadata and `he
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
 
 The networking and firewall checks are read-only. `inspect_container_firewall` uses exact configured interface/address matches; it does not evaluate rule order, address-lists, jumps, negated matchers, bridge firewall settings, or end-to-end reachability. It makes no network changes.
+
+`set_container_serial_passthrough` is a dangerous write because it exposes the router's physical serial device to container code. The target container must be stopped. Free the serial console under `/system/console` manually before enabling it. The tool manages only the documented `serial0:""` mapping and refuses to overwrite other device mappings. `privileged` remains deliberately unsupported.
 
 `run_container_command` is marked dangerous because it executes a command inside the image. It requires a running container, defaults to `no_sh`, limits the RouterOS shell session to 1–120 seconds, and caps collected SSH output at 32 KiB. It is unavailable while Safe Mode is active and is omitted when sensitive hiding is enabled; command output may contain credentials or private data.
 

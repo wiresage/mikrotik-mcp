@@ -32,7 +32,7 @@ _SAFE_PROPLIST = (
     "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
     "layer-dir,dns,envlists,mountlists,user,cpu-list,memory-high,memory-max,swap-max,restart-policy,restart-interval,"
     "restart-max-count,stop-on-unhealthy,default-dns,shm-size,stop-signal,stop-time,"
-    "memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id"
+    "memory-current,swap-current,cpu-usage,container-size,data-size,restart-count,image-id,devices"
 )
 
 
@@ -619,6 +619,48 @@ async def mikrotik_update_container(
     if not has_item_rows(verify):
         return f"Update command completed, but container '{name}' could not be verified."
     return f"Container '{name}' settings updated:\n\n{verify}"
+
+
+@mcp.tool(name="set_container_serial_passthrough", annotations=annotate(DANGEROUS, "Set Container Serial Passthrough"))
+async def mikrotik_set_container_serial_passthrough(
+    ctx: Context,
+    name: str,
+    enabled: bool,
+    device: Optional[str] = None,
+) -> str:
+    """Enables or clears RouterOS serial0 device passthrough for a named container."""
+    if not _valid_name(name):
+        return "Error: invalid container name."
+    await ctx.info(f"Updating serial device passthrough: name={name}, enabled={enabled}")
+    where = _where(name)
+    if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
+        return f"Container '{name}' not found."
+    current = await execute_mikrotik_command(
+        f'{_MENU} print detail proplist=name,status,devices where {where}', ctx, device=device
+    )
+    if not has_item_rows(current):
+        return f"Container '{name}' not found."
+    stopped = "status=stopped" in current.lower() or bool(re.search(r"^\s*\d+\s+S(?:\s|$)", current, re.MULTILINE))
+    if not stopped:
+        return f"Container '{name}' is not confirmed stopped; stop it before changing serial passthrough."
+    existing_devices = re.search(r'(?<!\S)devices=(?:""|serial0:""|serial0)(?:\s|$)', current)
+    if "devices=" in current and not existing_devices:
+        return f"Container '{name}' has an unsupported devices mapping; no changes were made."
+    device_setting = 'devices=serial0:""' if enabled else 'devices=""'
+    command = f"{_MENU} set [find where {where}] {device_setting}"
+    result = await execute_mikrotik_command(command, ctx, device=device)
+    if refused(result):
+        return f"Failed to update serial passthrough for '{name}': {result.strip()}"
+    verify = await execute_mikrotik_command(
+        f'{_MENU} print detail proplist=name,devices where {where}', ctx, device=device
+    )
+    if not has_item_rows(verify):
+        return f"Update command completed, but serial passthrough for '{name}' could not be verified."
+    serial_device_present = 'devices=serial0:""' in verify or 'devices=serial0 ' in verify
+    other_devices_present = bool(re.search(r'(?<!\S)devices=(?!"")\S+', verify)) and not serial_device_present
+    if (enabled and not serial_device_present) or (not enabled and (serial_device_present or other_devices_present)):
+        return f"Serial passthrough update for '{name}' could not be confirmed; observed state:\n\n{verify}"
+    return f"Serial0 passthrough {'enabled' if enabled else 'cleared'} for container '{name}':\n\n{verify}"
 
 
 @mcp.tool(name="remove_container", annotations=annotate(DESTRUCTIVE, "Remove Container"))
