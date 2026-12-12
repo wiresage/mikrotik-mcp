@@ -629,10 +629,21 @@ def test_firewall_inspection_queries_exact_interface_and_address_matches(ctx, mo
     assert 'in-interface="veth-app"' in commands[0]
     assert 'src-address="172.17.0.0/24"' in commands[0]
     assert " or " in commands[0]
-    assert any('/ipv6/firewall/nat print detail' in command for command in commands)
+    ipv6_nat = next(command for command in commands if '/ipv6/firewall/nat print detail' in command)
+    assert 'to-address,' in ipv6_nat
+    assert 'to-addresses' not in ipv6_nat
     assert any('/ipv6/firewall/filter print detail' in command for command in commands)
     assert len(commands) == 4
     assert all(target == "router-a" for _, target in executor.commands)
+
+
+def test_firewall_inspection_reports_routeros_value_name_errors(ctx, monkeypatch):
+    executor = Executor("", "", "input does not match any value of value-name\\n", "")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_inspect_container_firewall, ctx, interfaces=["veth-app"])
+    ipv6_nat_result = result.split("IPv6 NAT (", 1)[1].split("\n\n", 1)[0]
+    assert "unable to read" in ipv6_nat_result
+    assert "no matching rules" not in ipv6_nat_result
 
 
 @pytest.mark.parametrize("kwargs", [

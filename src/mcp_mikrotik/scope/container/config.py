@@ -26,7 +26,7 @@ def _valid_registry_url(value: str) -> bool:
 async def mikrotik_get_container_config(ctx: Context, device: Optional[str] = None) -> str:
     """Reads global container registry, extraction directory, and memory settings."""
     await ctx.info("Reading global container settings")
-    result = await execute_mikrotik_command(f"{_MENU} print detail proplist={_SAFE_PROPLIST}", ctx, device=device)
+    result = await execute_mikrotik_command(f"{_MENU} print proplist={_SAFE_PROPLIST}", ctx, device=device)
     if not result.strip():
         return "No container settings were returned."
     return f"CONTAINER SETTINGS (registry password omitted):\n\n{result}"

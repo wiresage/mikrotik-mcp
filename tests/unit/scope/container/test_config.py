@@ -26,7 +26,7 @@ def test_get_config_omits_registry_password(ctx, monkeypatch):
     result = call(module.mikrotik_get_container_config, ctx)
     assert "registry password omitted" in result
     assert "secret" not in result
-    assert executor.calls[0][0] == "/container/config print detail proplist=registry-url,tmpdir,layer-dir,memory-high,memory-max,swap-max,username"
+    assert executor.calls[0][0] == "/container/config print proplist=registry-url,tmpdir,layer-dir,memory-high,memory-max,swap-max,username"
 
 
 def test_update_config_settings_and_reads_them_back(ctx, monkeypatch):

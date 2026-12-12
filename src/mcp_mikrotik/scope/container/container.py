@@ -142,7 +142,11 @@ async def mikrotik_plan_container_networking(
 
 
 def _cli_error(result: str) -> bool:
-    return bool(re.search(r"(?i)(not enough permissions|failure:|error:|expected end of command|bad command name)", result))
+    return bool(re.search(
+        r"(?i)(not enough permissions|failure:|error:|expected end of command|bad command name|"
+        r"bad parameter|input does not match any value|no such item)",
+        result,
+    ))
 
 
 def _runtime_properties(
@@ -472,7 +476,7 @@ async def mikrotik_inspect_container_firewall(
     menus = (
         ("IPv4 NAT", "/ip/firewall/nat", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,to-addresses,to-ports,disabled,comment", ("src-address", "dst-address", "to-addresses")),
         ("IPv4 filter", "/ip/firewall/filter", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,connection-state,disabled,comment", ("src-address", "dst-address")),
-        ("IPv6 NAT", "/ipv6/firewall/nat", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,to-addresses,to-ports,disabled,comment", ("src-address", "dst-address", "to-addresses")),
+        ("IPv6 NAT", "/ipv6/firewall/nat", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,to-address,to-ports,disabled,comment", ("src-address", "dst-address", "to-address")),
         ("IPv6 filter", "/ipv6/firewall/filter", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,connection-state,disabled,comment", ("src-address", "dst-address")),
     )
     sections = []
