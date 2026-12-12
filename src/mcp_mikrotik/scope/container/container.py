@@ -1,7 +1,7 @@
 """Read and manage RouterOS containers by their configured names."""
 
 import re
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from typing import Annotated, List, Literal, Optional
 
 from mcp.server.mcpserver import Context
@@ -354,6 +354,61 @@ async def mikrotik_check_container_networking(
                 sections.append(f"{title}: no matching entries")
     return "CONTAINER NETWORK CHECK (read-only):\n\n" + "\n\n".join(sections) + (
         "\n\nThis check does not validate NAT/firewall policy and does not change network configuration."
+    )
+
+
+@mcp.tool(name="inspect_container_firewall", annotations=annotate(READ, "Inspect Container Firewall Rules"))
+async def mikrotik_inspect_container_firewall(
+    ctx: Context,
+    interfaces: Optional[List[str]] = None,
+    addresses: Optional[List[str]] = None,
+    device: Optional[str] = None,
+) -> str:
+    """Lists IPv4 and IPv6 firewall rules matching the supplied container interfaces or addresses."""
+    interfaces = interfaces or []
+    addresses = addresses or []
+    if not interfaces and not addresses:
+        return "Error: provide at least one interface or IP address/network."
+    if len(interfaces) > 8 or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
+        return "Error: interfaces must contain at most eight valid interface names."
+    if len(set(interfaces)) != len(interfaces):
+        return "Error: interface names must be unique."
+    if len(addresses) > 8:
+        return "Error: provide at most eight IP addresses or networks."
+    try:
+        normalized_addresses = list(dict.fromkeys(str(ip_network(value, strict=False)) for value in addresses))
+    except ValueError:
+        return "Error: addresses must be valid IPv4/IPv6 addresses or CIDR networks."
+    await ctx.info("Inspecting firewall rules for container networking")
+
+    menus = (
+        ("IPv4 NAT", "/ip/firewall/nat", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,to-addresses,to-ports,disabled,comment", ("src-address", "dst-address", "to-addresses")),
+        ("IPv4 filter", "/ip/firewall/filter", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,connection-state,disabled,comment", ("src-address", "dst-address")),
+        ("IPv6 NAT", "/ipv6/firewall/nat", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,to-addresses,to-ports,disabled,comment", ("src-address", "dst-address", "to-addresses")),
+        ("IPv6 filter", "/ipv6/firewall/filter", "chain,action,protocol,src-address,dst-address,in-interface,out-interface,dst-port,connection-state,disabled,comment", ("src-address", "dst-address")),
+    )
+    sections = []
+    for title, menu, proplist, address_properties in menus:
+        selectors = []
+        for interface in interfaces:
+            for property_name in ("in-interface", "out-interface"):
+                selectors.append((f'{property_name}="{ros_quoted(interface)}"', f"{property_name} {interface}"))
+        for address in normalized_addresses:
+            for property_name in address_properties:
+                selectors.append((f'{property_name}="{address}"', f"{property_name} {address}"))
+        where = " or ".join(selector for selector, _ in selectors)
+        labels = ", ".join(label for _, label in selectors)
+        command = f"{menu} print detail proplist={proplist} where ({where})"
+        result = await execute_mikrotik_command(command, ctx, device=device)
+        if _cli_error(result):
+            sections.append(f"{title} ({labels}): unable to read ({result.strip()})")
+        elif has_item_rows(result):
+            sections.append(f"{title} ({labels}):\n{result.strip()}")
+        else:
+            sections.append(f"{title} ({labels}): no matching rules")
+    return "CONTAINER FIREWALL RULE INSPECTION (read-only):\n\n" + "\n\n".join(sections) + (
+        "\n\nThese are exact configured-address and interface matches only. This does not evaluate rule order, "
+        "address-lists, jumps, negated matchers, bridge firewall settings, or end-to-end reachability; it makes no changes."
     )
 
 

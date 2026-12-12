@@ -33,6 +33,7 @@ def test_container_tools_are_registered():
         "kill_container", "repull_container", "update_container_image", "save_container_image",
         "check_container_prerequisites", "run_container_command",
         "check_container_networking",
+        "inspect_container_firewall",
     } <= names
 
 
@@ -394,6 +395,40 @@ def test_network_check_validates_interfaces_before_queries(ctx, monkeypatch):
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_check_container_networking, ctx, interfaces=["veth-app; reboot"])
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+def test_firewall_inspection_queries_exact_interface_and_address_matches(ctx, monkeypatch):
+    executor = Executor(*(["Flags: X\n"] * 4))
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_inspect_container_firewall, ctx,
+        interfaces=["veth-app"], addresses=["172.17.0.2/24"], device="router-a",
+    )
+    assert "CONTAINER FIREWALL RULE INSPECTION (read-only)" in result
+    assert "exact configured-address and interface matches only" in result
+    commands = [command for command, _ in executor.commands]
+    assert '/ip/firewall/nat print detail' in commands[0]
+    assert 'in-interface="veth-app"' in commands[0]
+    assert 'src-address="172.17.0.0/24"' in commands[0]
+    assert " or " in commands[0]
+    assert any('/ipv6/firewall/nat print detail' in command for command in commands)
+    assert any('/ipv6/firewall/filter print detail' in command for command in commands)
+    assert len(commands) == 4
+    assert all(target == "router-a" for _, target in executor.commands)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {},
+    {"interfaces": ["veth; /system reboot"]},
+    {"addresses": ["not-an-ip"]},
+    {"interfaces": ["veth-app"] * 9},
+])
+def test_firewall_inspection_validates_selectors_before_queries(ctx, monkeypatch, kwargs):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_inspect_container_firewall, ctx, **kwargs)
     assert result.startswith("Error:")
     assert executor.commands == []
 

@@ -2847,6 +2847,9 @@ server_tools:
   check_container_networking:
     kind: composite
     note: Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.
+  inspect_container_firewall:
+    kind: composite
+    note: Lists exact interface/address-matched IPv4 and IPv6 NAT/filter rules; does not evaluate full policy or change configuration.
   check_container_prerequisites:
     kind: composite
     note: Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.

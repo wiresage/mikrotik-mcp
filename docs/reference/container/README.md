@@ -6,8 +6,11 @@ Manage RouterOS containers by configured name. The area contains the core lifecy
 
 - `list_containers` — list detailed container state, or look up one exact name.
 - `create_container` — create from exactly one remote registry image or uploaded RouterOS image archive.
-- `update_container` — change `start-on-boot`, `logging` and `comment`.
+- `update_container` — change supported network, runtime, resource, healthcheck and startup properties.
 - `start_container` / `stop_container` — request a lifecycle transition and return the state reported by RouterOS immediately afterward. A start request may still be downloading, extracting or starting.
+- `restart_container`, `kill_container`, `repull_container`, `update_container_image` and `save_container_image` — perform named lifecycle and image operations.
+- `run_container_command` — execute one bounded non-interactive command in a running container.
+- `check_container_prerequisites`, `check_container_networking` and `inspect_container_firewall` — inspect deployment prerequisites and network configuration without making changes.
 - `remove_container` — remove only after RouterOS reports the target is stopped.
 - [Container lifecycle](container.md) — discovery, creation, supported settings, start/stop and removal.
 - [Global settings](config.md) — read/update registry URL, extraction path, memory high limit, and registry credentials.
@@ -20,7 +23,7 @@ Container names and veth interface names are validated before command constructi
 
 The `container` package must be installed and container mode enabled in device-mode. RouterOS requires physical confirmation to enable the feature; these tools do not enable it. Third-party images execute on the router and can increase the attack surface. Check image provenance, CPU architecture, available storage and network exposure before creating or starting one.
 
-Removal is destructive and is blocked unless the returned entry clearly shows a stopped state. This increment does not implement shell access, kill, image update/repull, full per-container resource limits or network/firewall configuration. See the [implementation assessment and roadmap](../../articles/container-roadmap.md).
+Removal is destructive and is blocked unless the returned entry clearly shows a stopped state. The firewall inspection returns exact interface/address matches for review; it does not prove traffic reachability or evaluate the complete rule set. `privileged` is deliberately unsupported. See the [implementation assessment and roadmap](../../articles/container-roadmap.md) for remaining work.
 
 ## RouterOS references
 
