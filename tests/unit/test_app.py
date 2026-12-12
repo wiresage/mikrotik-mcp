@@ -103,6 +103,10 @@ def test_sensitive_hiding_server_omits_unsafe_tools_and_redacts_output(monkeypat
     async def wireguard_tool() -> str:
         return "private"
 
+    @server.tool(name="run_container_command", annotations=annotate(READ, "Container Command"))
+    async def container_command_tool() -> str:
+        return "arbitrary container output"
+
     tools = asyncio.run(server.list_tools())
     assert [tool.name for tool in tools] == ["safe"]
     assert set(tools[0].input_schema["properties"]) == {"password"}
@@ -296,4 +300,5 @@ def test_sensitive_hiding_env_and_cli_omit_unsafe_tools(args):
     assert tools
     assert "download_file" not in tools
     assert "generate_wireguard_client_config" not in tools
+    assert "run_container_command" not in tools
     assert "list_devices" in tools

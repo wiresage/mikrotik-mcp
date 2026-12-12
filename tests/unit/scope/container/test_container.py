@@ -11,9 +11,11 @@ class Executor:
     def __init__(self, *answers):
         self.answers = deque(answers)
         self.commands = []
+        self.options = []
 
     async def __call__(self, command, _ctx, device=None, **kwargs):
         self.commands.append((command, device))
+        self.options.append(kwargs)
         if self.answers:
             return self.answers.popleft()
         return ""
@@ -29,7 +31,7 @@ def test_container_tools_are_registered():
         "list_containers", "create_container", "update_container",
         "remove_container", "start_container", "stop_container", "restart_container",
         "kill_container", "repull_container", "update_container_image", "save_container_image",
-        "check_container_prerequisites",
+        "check_container_prerequisites", "run_container_command",
     } <= names
 
 
@@ -325,5 +327,33 @@ def test_prerequisite_check_validates_names_before_reading(ctx, monkeypatch):
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth; reboot"])
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+def test_run_container_command_requires_running_target_and_caps_output(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 R name="app" status=running\n', "hello")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_run_container_command, ctx, name="app", command="printf hello",
+        timeout_seconds=12, user="1000:1000",
+    )
+    assert "Container command finished" in result
+    assert "hello" in result
+    assert executor.commands[-1][0] == (
+        '/container/shell [find where name="app"] timeout=12 cmd="printf hello" user="1000:1000" no-sh'
+    )
+    assert executor.options[-1]["max_output_bytes"] == module._MAX_CONTAINER_COMMAND_OUTPUT
+
+
+def test_run_container_command_refuses_stopped_container_and_invalid_input(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 S name="app" status=stopped\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_run_container_command, ctx, name="app", command="id")
+    assert "not confirmed running" in result
+    assert len(executor.commands) == 2
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_run_container_command, ctx, name="app", command="id\n/system reboot")
     assert result.startswith("Error:")
     assert executor.commands == []

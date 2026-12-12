@@ -177,7 +177,7 @@ menus:
       Initial RouterOS 7.25.3 support covers listing, creation from a remote
       image or local archive, common runtime/resource settings, start/stop and
       removal of containers confirmed stopped, selected lifecycle commands and
-      image repull/update. Check-update, save, shell and network setup remain planned.
+      image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned.
     manual_paths: [/container, /container/save]
     commands:
       add:
@@ -223,6 +223,10 @@ menus:
         status: implemented
         tools: [save_container_image]
         params: [file, commit, name]
+      shell:
+        status: implemented
+        tools: [run_container_command]
+        params: [cmd, timeout, user, no-sh]
 
   /container/config:
     title: Container settings

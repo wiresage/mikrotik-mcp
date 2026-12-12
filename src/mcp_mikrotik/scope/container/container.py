@@ -7,7 +7,7 @@ from typing import Annotated, List, Literal, Optional
 from mcp.server.mcpserver import Context
 from pydantic import Field
 
-from ...app import DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, annotate, mcp
+from ...app import DANGEROUS, DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, annotate, mcp
 from ...connector import execute_mikrotik_command
 from .._shared.quoting import ros_quoted
 from .._shared.results import is_missing, refused
@@ -23,7 +23,9 @@ _HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 _DURATION_RE = re.compile(r"^[0-9]+(?:ms|s|m|h|d)$")
 _CLOCK_DURATION_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$")
 _TMPFS_RE = re.compile(r"^[1-9][0-9]*(?:K|M|G)@/[A-Za-z0-9_./-]+$")
+_CONTAINER_USER_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 _MENU = "/container"
+_MAX_CONTAINER_COMMAND_OUTPUT = 32_768
 # Never dump `env-current` or `config-json`: both can contain image secrets.
 _SAFE_PROPLIST = (
     "name,tag,os,arch,interface,root-dir,logging,start-on-boot,comment,hostname,domain-name,workdir,"
@@ -615,3 +617,54 @@ async def mikrotik_save_container_image(
         f"Container '{name}' was saved to '{file}'. The archive may contain environment values and container data; "
         "protect the file accordingly."
     )
+
+
+@mcp.tool(name="run_container_command", annotations=annotate(DANGEROUS, "Run Container Command"))
+async def mikrotik_run_container_command(
+    ctx: Context,
+    name: str,
+    command: str,
+    timeout_seconds: Annotated[int, Field(ge=1, le=120)] = 30,
+    user: Optional[str] = None,
+    no_sh: bool = True,
+    device: Optional[str] = None,
+) -> str:
+    """Runs one bounded command in a running container and caps returned output."""
+    if not _valid_name(name):
+        return "Error: invalid container name."
+    if not command or len(command) > 1024 or any(ord(ch) < 32 for ch in command):
+        return "Error: command must be 1 to 1024 characters without control characters."
+    if user is not None and not _CONTAINER_USER_RE.fullmatch(user):
+        return "Error: invalid container user."
+    where = _where(name)
+    await ctx.info(f"Running bounded command in container '{name}' (timeout={timeout_seconds}s)")
+    if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
+        return f"Container '{name}' not found."
+    state = await execute_mikrotik_command(
+        f"{_MENU} print detail proplist={_SAFE_PROPLIST} where {where}", ctx, device=device
+    )
+    if not has_item_rows(state):
+        return f"Container '{name}' not found."
+    running = "status=running" in state.lower() or "status=healthy" in state.lower() or bool(
+        re.search(r"^\s*\d+\s+[RCHU](?:\s|$)", state, re.MULTILINE)
+    )
+    if not running:
+        return f"Container '{name}' is not confirmed running."
+    command_args = [f'timeout={timeout_seconds}', f'cmd="{ros_quoted(command)}"']
+    if user is not None:
+        command_args.append(f'user="{ros_quoted(user)}"')
+    if no_sh:
+        command_args.append("no-sh")
+    redact = [command, ros_quoted(command)]
+    result = await execute_mikrotik_command(
+        f"{_MENU}/shell [find where {where}] {' '.join(command_args)}",
+        ctx,
+        device=device,
+        redact=redact,
+        max_output_bytes=_MAX_CONTAINER_COMMAND_OUTPUT,
+    )
+    if result.startswith("Error") or _cli_error(result):
+        detail = redact_sensitive_text(result.strip(), redact)
+        return f"Container command failed: {detail}"
+    output = redact_sensitive_text(result.strip(), redact)
+    return f"Container command finished (timeout={timeout_seconds}s, output limit={_MAX_CONTAINER_COMMAND_OUTPUT} bytes).\n\n{output or '[no output]'}"

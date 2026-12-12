@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存和只读部署前检查已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts、tmpfs 和 package/device-mode/veth/env/mount 前置检查；`check-update` 未见于官方 7.25 CLI reference，shell、devices/privileged 属性、网络变更及设备集成验证仍未实现。
+- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、env、mount、healthcheck、hosts、tmpfs、前置检查和带 RouterOS 时限/SSH 字节上限的非交互命令；`check-update` 未见于官方 7.25 CLI reference，交互 shell、devices/privileged 属性、网络变更及设备集成验证仍未实现。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -54,7 +54,7 @@
 | P1 | API coverage 与参考文档完整更新 | 已登记当前已实现工具，生成 API checklist 并通过结构检查 |
 | P2 | repull、update、kill、restart | 已实现精确名称目标、操作后状态复核；repull/update/kill 标记为破坏性，kill 要求显式信号 |
 | P2 | save OCI archive | 已实现命名目标、文件路径校验、禁止覆盖已有文件和保存后文件存在性复核；文档说明 archive 可能含 env 与持久数据 |
-| P2 | 有界 shell/命令执行 | 设计固定时限、输出上限、用户参数、`no-sh` 语义和拒绝策略；如不能安全约束，则只实现有限交互会话或将 shell 明确保留为不支持 |
+| P2 | 有界 shell/命令执行 | 已实现仅限运行中容器的单次非交互命令；RouterOS timeout 限制 1–120 秒，SSH 收集上限 32 KiB，Safe Mode 下拒绝，敏感隐藏模式不注册该工具；持续交互式 shell 仍不支持 |
 | P2 | 只读部署前检查 | 已实现 package、device-mode、目标 veth 与可选 env/mount list 检查；不可读字段返回 unknown，不自动启用容器功能 |
 | P2 | 容器网络编排辅助 | 可先做只读检查/配置规划；若实现变更，拆到 veth/bridge/IP/firewall 所属 area，逐条复核并说明暴露端口风险 |
 | P3 | RouterOS 设备集成验证 | 对受支持的 RouterOS 7.x 版本实测 remote-image、file、状态异步转换、敏感字段、shell timeout、不同硬件架构；Docker RouterOS 无法覆盖的行为需真实硬件验证 |
@@ -70,7 +70,7 @@
 ## 设计与安全约束
 
 - 容器启用开关由 Device-mode 控制，默认关闭且需要现场物理确认。MCP 工具应提示管理员手动完成前置步骤，不应提供绕过机制。
-- 不提供“执行任意 RouterOS 命令”或不受限制的 shell 参数拼接。shell 命令和用户输入都是高权限入口，应有硬性超时和输出边界，必要时不纳入首期。
+- 不提供“执行任意 RouterOS 命令”或持续交互式 shell。容器单次命令工具属于 `DANGEROUS`，必须精确命名目标、用 RouterOS timeout 和 SSH 字节上限约束执行，并在 Safe Mode 与 sensitive-hiding 模式下禁用。
 - 依据语义选择注解：读状态用 `READ`；add/create 用 `WRITE`；可重试的 set/start/stop 等根据幂等性选择 `WRITE_IDEMPOTENT`；remove/kill 用 `DESTRUCTIVE`；任何可能覆盖镜像、数据或导致设备失联的动作应评估 `DANGEROUS`。
 - 所有 RouterOS 写操作需识别“成功无输出、拒绝有输出”的行为并验证结果。状态可能异步变化，工具应提供有界轮询或明确返回“已接受，仍在准备/提取”。
 - 对任意文本统一用 `ros_quoted()`；对用户名、镜像名、接口、路径、timeout、CPU 列表等按类型校验。不要通过拼接列表查询构造未经验证的 `find`。

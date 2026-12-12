@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 202/370 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 153 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 203/371 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 153 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -19,7 +19,7 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update. Check-update, save, shell and network setup remain planned.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`
@@ -29,6 +29,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `kill` — `kill_container`
   - [x] `repull` — `repull_container`
   - [x] `restart` — `restart_container`
+  - [x] `shell` — `run_container_command`
   - [x] `start` — `start_container`
   - [x] `stop` — `stop_container`
   - [x] `update` — `update_container_image`

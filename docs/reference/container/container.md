@@ -14,6 +14,7 @@ Manage `/container` entries by configured name.
 | `repull_container` | Re-pulls and extracts the configured image. |
 | `update_container_image` | Replaces the configured image with the current repository version. |
 | `save_container_image` | Saves the named container to an OCI archive on the router; optionally commits root-directory changes and image settings into the archive. |
+| `run_container_command` | Runs one non-interactive command in a running container, with a RouterOS timeout and a 32 KiB SSH output cap. |
 | `remove_container` | Removes only when the RouterOS entry is clearly stopped; this tool is destructive. |
 
 Names, interface identifiers, image references and RouterOS paths are validated before a command is built. Writes report any RouterOS output as a refusal and verify creation/removal or read back the changed entry. Name-based lookups are exact.
@@ -21,6 +22,8 @@ Names, interface identifiers, image references and RouterOS paths are validated 
 The listing omits `env-current`, `config-json`, default command metadata and `healthcheck-status`; those fields can expose environment values, image secrets, or arbitrary probe output.
 
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
+
+`run_container_command` is marked dangerous because it executes a command inside the image. It requires a running container, defaults to `no_sh`, limits the RouterOS shell session to 1–120 seconds, and caps collected SSH output at 32 KiB. It is unavailable while Safe Mode is active and is omitted when sensitive hiding is enabled; command output may contain credentials or private data.
 
 Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.
 
