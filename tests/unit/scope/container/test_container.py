@@ -34,6 +34,7 @@ def test_container_tools_are_registered():
         "check_container_prerequisites", "run_container_command",
         "check_container_networking",
         "inspect_container_firewall",
+        "plan_container_networking",
         "set_container_serial_passthrough",
     } <= names
 
@@ -542,6 +543,58 @@ def test_network_check_validates_interfaces_before_queries(ctx, monkeypatch):
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_check_container_networking, ctx, interfaces=["veth-app; reboot"])
     assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+def test_network_plan_generates_official_bridge_and_nat_preview_without_device_writes(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_plan_container_networking,
+        ctx,
+        veth_name="veth-app",
+        bridge_name="containers",
+        container_address="172.17.0.2/24",
+        router_address="172.17.0.1/24",
+    )
+    assert "CONTAINER NETWORK PREVIEW (not applied)" in result
+    assert "/interface/veth/add name=veth-app address=172.17.0.2/24 gateway=172.17.0.1" in result
+    assert "/interface/bridge/add name=containers" in result
+    assert "/ip/address/add address=172.17.0.1/24 interface=containers" in result
+    assert "/interface/bridge/port/add bridge=containers interface=veth-app" in result
+    assert "/ip/firewall/nat/add chain=srcnat action=masquerade src-address=172.17.0.0/24" in result
+    assert executor.commands == []
+
+
+def test_network_plan_can_omit_nat_and_rejects_invalid_topologies(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_plan_container_networking,
+        ctx,
+        veth_name="veth-app",
+        bridge_name="containers",
+        container_address="172.17.0.2/24",
+        router_address="172.17.0.1/24",
+        masquerade=False,
+    )
+    assert "/ip/firewall/nat/add" not in result
+    for container_address, router_address in (
+        ("172.17.0.2/24", "172.18.0.1/24"),
+        ("172.17.0.1/24", "172.17.0.1/24"),
+        ("172.17.0.0/24", "172.17.0.1/24"),
+        ("172.17.0.2", "172.17.0.1/24"),
+        ("not-an-ip/24", "172.17.0.1/24"),
+    ):
+        result = call(
+            module.mikrotik_plan_container_networking,
+            ctx,
+            veth_name="veth-app",
+            bridge_name="containers",
+            container_address=container_address,
+            router_address=router_address,
+        )
+        assert result.startswith("Error:")
     assert executor.commands == []
 
 

@@ -635,6 +635,7 @@ it does not prove runtime correctness on every RouterOS version.
 
 These tools do not map to a single RouterOS menu command.
 
+- [x] `plan_container_networking` — composite — Generates a RouterOS 7.25 IPv4 veth/bridge and optional masquerade preview; does not read or modify device state.
 - [x] `check_container_networking` — composite — Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.
 - [x] `inspect_container_firewall` — composite — Lists exact interface/address-matched IPv4 and IPv6 NAT/filter rules; does not evaluate full policy or change configuration.
 - [x] `check_container_prerequisites` — composite — Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.

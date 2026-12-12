@@ -1,7 +1,7 @@
 """Read and manage RouterOS containers by their configured names."""
 
 import re
-from ipaddress import ip_address, ip_network
+from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 from typing import Annotated, Dict, List, Literal, Optional
 
 from mcp.server.mcpserver import Context
@@ -89,6 +89,56 @@ def _direct_mount_property(value: Optional[Dict[str, str]]) -> tuple[Optional[st
 def _count_result(result: str) -> Optional[int]:
     value = result.strip()
     return int(value) if value.isdigit() else None
+
+
+@mcp.tool(name="plan_container_networking", annotations=annotate(READ, "Plan Container Networking"))
+async def mikrotik_plan_container_networking(
+    ctx: Context,
+    veth_name: str,
+    bridge_name: str,
+    container_address: str,
+    router_address: str,
+    masquerade: bool = True,
+    device: Optional[str] = None,
+) -> str:
+    """Builds a RouterOS bridge and optional IPv4 NAT configuration preview without applying it."""
+    if not _INTERFACE_RE.fullmatch(veth_name) or not _INTERFACE_RE.fullmatch(bridge_name):
+        return "Error: veth_name and bridge_name must be valid RouterOS interface names."
+    if "/" not in container_address or "/" not in router_address:
+        return "Error: container_address and router_address must include an IPv4 CIDR prefix."
+    try:
+        container_interface = IPv4Address(container_address.split("/", 1)[0])
+        router_interface = IPv4Address(router_address.split("/", 1)[0])
+        container_network = IPv4Network(container_address, strict=False)
+        router_network = IPv4Network(router_address, strict=False)
+    except ValueError:
+        return "Error: container_address and router_address must be IPv4 addresses with a CIDR prefix."
+    if container_network != router_network:
+        return "Error: container_address and router_address must belong to the same IPv4 subnet."
+    if container_interface == router_interface:
+        return "Error: container_address and router_address must be different IP addresses."
+    if container_interface not in container_network.hosts() or router_interface not in router_network.hosts():
+        return "Error: both addresses must be usable host addresses, not the network or broadcast address."
+    if container_network.prefixlen == 32:
+        return "Error: a /32 subnet cannot provide a separate bridge gateway and container address."
+
+    await ctx.info("Preparing a read-only RouterOS container network preview")
+    lines = [
+        f"/interface/veth/add name={veth_name} address={container_interface}/{container_network.prefixlen} gateway={router_interface}",
+        f"/interface/bridge/add name={bridge_name}",
+        f"/ip/address/add address={router_interface}/{router_network.prefixlen} interface={bridge_name}",
+        f"/interface/bridge/port/add bridge={bridge_name} interface={veth_name}",
+    ]
+    if masquerade:
+        lines.append(
+            f"/ip/firewall/nat/add chain=srcnat action=masquerade src-address={container_network}"
+        )
+    return (
+        "CONTAINER NETWORK PREVIEW (not applied):\n"
+        + "\n".join(lines)
+        + "\n\nReview existing interface names, address/route overlap, bridge membership, firewall policy, and rule order before applying. "
+        + "This preview does not configure inbound port forwarding or prove reachability."
+    )
 
 
 def _cli_error(result: str) -> bool:

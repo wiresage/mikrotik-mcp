@@ -2857,6 +2857,9 @@ menus:
         status: planned
 
 server_tools:
+  plan_container_networking:
+    kind: composite
+    note: Generates a RouterOS 7.25 IPv4 veth/bridge and optional masquerade preview; does not read or modify device state.
   check_container_networking:
     kind: composite
     note: Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.

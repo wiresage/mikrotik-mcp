@@ -12,6 +12,7 @@ Manage RouterOS containers by configured name. The area contains the core lifecy
 - `run_container_command` — execute one bounded non-interactive command in a running container.
 - `set_container_serial_passthrough` — enable or clear the documented `serial0` mapping on a stopped container; this dangerous operation requires the RouterOS serial console to be freed manually first.
 - `check_container_prerequisites`, `check_container_networking` and `inspect_container_firewall` — inspect deployment prerequisites and network configuration without making changes.
+- `plan_container_networking` — generate a bridge and optional IPv4 masquerade command preview; it never sends configuration to the router.
 - `remove_container` — remove only after RouterOS reports the target is stopped.
 - [Container lifecycle](container.md) — discovery, creation, supported settings, start/stop and removal.
 - [Global settings](config.md) — read/update registry URL, extraction path, memory high limit, and registry credentials.

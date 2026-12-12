@@ -8,6 +8,7 @@ Manage `/container` entries by configured name.
 | `check_container_prerequisites` | Checks container package, device-mode container permission, named veths and optional env/mount lists without changing the router. |
 | `check_container_networking` | Inspects veth settings, bridge-port membership, and IPv4/IPv6 addresses for named interfaces. |
 | `inspect_container_firewall` | Lists IPv4/IPv6 NAT and filter rules matching supplied interfaces or IP addresses/networks. |
+| `plan_container_networking` | Builds an IPv4 veth/bridge and optional masquerade command preview without applying it. |
 | `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts one direct mount, image transfer controls, comment, direct environment values, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `update_container` | Updates interfaces, one direct mount, image transfer controls, startup/logging/comment, direct environment values, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `set_container_serial_passthrough` | Enables or clears the documented `serial0` device mapping; other device mappings are refused. |
@@ -31,6 +32,8 @@ Direct `environment` entries use RouterOS `/container` `env` configuration. Valu
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
 
 The networking and firewall checks are read-only. `inspect_container_firewall` uses exact configured interface/address matches; it does not evaluate rule order, address-lists, jumps, negated matchers, bridge firewall settings, or end-to-end reachability. It makes no network changes.
+
+`plan_container_networking` follows the RouterOS 7.25 bridge-with-NAT example and validates that the veth and router addresses are distinct usable IPv4 hosts in the same CIDR subnet. Its output is a command preview only. Check for existing names, overlapping routes/addresses, firewall behavior, and rule ordering before applying the commands; inbound port forwarding and IPv6 require separate configuration.
 
 `set_container_serial_passthrough` is a dangerous write because it exposes the router's physical serial device to container code. The target container must be stopped. Free the serial console under `/system/console` manually before enabling it. The tool manages only the documented `serial0:""` mapping and refuses to overwrite other device mappings. `privileged` remains deliberately unsupported.
 

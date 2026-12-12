@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查、网络检查和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、直接环境变量、镜像传输控制、单个直接 mount、env/mount 列表、healthcheck、hosts、tmpfs、default-dns、SHM/停止策略、归档存在性/设备架构检查、只读 veth/bridge/IP 核查、基于接口/地址的 firewall 规则检索和受限 `serial0` 透传；`privileged` 按项目要求明确不实现，`check-update` 未见于官方 7.25 CLI reference，完整 devices 参数支持、网络变更及设备集成验证仍未完成。Firewall 检索不等于完整策略分析或端到端连通性判定。
+- **当前状态：P0 单测验证完成；P1 配置资源、常用运行属性、健康检查和资源状态读取已实现；P2 生命周期、保存、只读前置检查、网络检查/预览和有界单次命令已实现。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update/save、停止态确认后删除，以及全局配置、直接环境变量、镜像传输控制、单个直接 mount、env/mount 列表、healthcheck、hosts、tmpfs、default-dns、SHM/停止策略、归档存在性/设备架构检查、只读 veth/bridge/IP 核查、基于接口/地址的 firewall 规则检索和受限 `serial0` 透传；`privileged` 按项目要求明确不实现，`check-update` 未见于官方 7.25 CLI reference，完整 devices 参数支持、网络变更及设备集成验证仍未完成。Firewall 检索不等于完整策略分析或端到端连通性判定。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -56,7 +56,7 @@
 | P2 | save OCI archive | 已实现命名目标、文件路径校验、禁止覆盖已有文件和保存后文件存在性复核；文档说明 archive 可能含 env 与持久数据 |
 | P2 | 有界 shell/命令执行 | 已实现仅限运行中容器的单次非交互命令；RouterOS timeout 限制 1–120 秒，SSH 收集上限 32 KiB，Safe Mode 下拒绝，敏感隐藏模式不注册该工具；持续交互式 shell 仍不支持 |
 | P2 | 只读部署前检查 | 已实现 package、device-mode、目标 veth 与可选 env/mount list 检查；不可读字段返回 unknown，不自动启用容器功能 |
-| P2 | 容器网络编排辅助 | 已实现 `/interface/veth` 的创建、读取、更新和安全删除，以及只读 veth/bridge-port/IPv4/IPv6 和基于地址/接口的 IPv4/IPv6 NAT/filter 检查；bridge/IP/NAT 配置可由各自 area 工具执行，容器专用网络方案预览、完整规则求值和端到端可达性仍待实现 |
+| P2 | 容器网络编排辅助 | 已实现 `/interface/veth` 的创建、读取、更新和安全删除，只读 veth/bridge-port/IPv4/IPv6 与基于地址/接口的 IPv4/IPv6 NAT/filter 检查，以及按官方 7.25 bridge+NAT 示例生成的 IPv4 配置预览；预览不下发，bridge/IP/NAT 配置仍由各自 area 工具或管理员执行。完整规则求值和端到端可达性仍待实现 |
 | P3 | RouterOS 设备集成验证 | 对受支持的 RouterOS 7.x 版本实测 remote-image、file、状态异步转换、敏感字段、shell timeout、不同硬件架构；Docker RouterOS 无法覆盖的行为需真实硬件验证 |
 | P3 | 高风险细节与前向兼容 | 覆盖新版容器属性和多 IP/IPv6 veth 组合；明确各参数最早版本，不以 beta 观察直接宣称普遍支持 |
 
@@ -72,7 +72,7 @@
 1. **切片 A：只读基础 + create/start/stop/delete**（P0）。工具和测试已落地；完成本地验证及 7.25.3 设备行为确认后收尾。
 2. **切片 B：配置依赖**（P1）。全局配置、env 和 mount 工具与文档已完成；继续补齐容器属性后收尾。
 3. **切片 C：镜像维护和运维入口**（P2）。实现 update/repull/kill；shell 需单独评审超时、输出与权限边界。
-4. **切片 D：部署体验与兼容性**（P2/P3）。部署前检查、网络规划或编排、不同架构和 RouterOS 版本的设备验证。
+4. **切片 D：部署体验与兼容性**（P2/P3）。部署前检查、IPv4 网络预览已实现；剩余为跨版本/架构设备验证及更完整的 firewall 策略评估。
 
 ## 设计与安全约束
 
