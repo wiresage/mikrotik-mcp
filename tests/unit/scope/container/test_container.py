@@ -32,6 +32,7 @@ def test_container_tools_are_registered():
         "remove_container", "start_container", "stop_container", "restart_container",
         "kill_container", "repull_container", "update_container_image", "save_container_image",
         "check_container_prerequisites", "run_container_command",
+        "check_container_networking",
     } <= names
 
 
@@ -364,6 +365,37 @@ def test_prerequisite_check_reports_archive_and_device_architecture(ctx, monkeyp
     assert "device architecture: arm64" in result
     assert executor.commands[-2][0] == '/file print count-only where name="disk1/images/app.tar"'
     assert executor.commands[-1][0] == "/system resource print proplist=architecture-name"
+
+
+def test_network_check_reads_veth_bridge_and_ip_configuration(ctx, monkeypatch):
+    executor = Executor(
+        'Flags: X\n 0 name="veth-app" address=172.17.0.2/24 gateway=172.17.0.1\n',
+        'Flags: X\n 0 bridge="br-containers" interface="veth-app"\n',
+        'Flags: X\n 0 address=172.17.0.1/24 interface="veth-app"\n',
+        "Flags: X\n",
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_check_container_networking, ctx, interfaces=["veth-app"], device="router-a")
+    assert "gateway=172.17.0.1" in result
+    assert 'bridge="br-containers"' in result
+    assert "172.17.0.1/24" in result
+    assert "IPv6 addresses: no matching entries" in result
+    assert "does not change network configuration" in result
+    assert [command for command, _ in executor.commands] == [
+        '/interface/veth print detail proplist=name,address,gateway,gateway6,dhcp,dhcp-address where name="veth-app"',
+        '/interface/bridge/port print detail proplist=bridge,interface where interface="veth-app"',
+        '/ip/address print detail proplist=address,interface where interface="veth-app"',
+        '/ipv6/address print detail proplist=address,interface where interface="veth-app"',
+    ]
+    assert all(target == "router-a" for _, target in executor.commands)
+
+
+def test_network_check_validates_interfaces_before_queries(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_check_container_networking, ctx, interfaces=["veth-app; reboot"])
+    assert result.startswith("Error:")
+    assert executor.commands == []
 
 
 def test_run_container_command_requires_running_target_and_caps_output(ctx, monkeypatch):

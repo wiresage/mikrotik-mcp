@@ -6,6 +6,7 @@ Manage `/container` entries by configured name.
 |---|---|
 | `list_containers` | Lists detailed status, resource usage, container/image sizes, restart count and image ID, optionally for one exact name. |
 | `check_container_prerequisites` | Checks container package, device-mode container permission, named veths and optional env/mount lists without changing the router. |
+| `check_container_networking` | Inspects veth settings, bridge-port membership, and IPv4/IPv6 addresses for named interfaces. |
 | `create_container` | Creates from exactly one `remote_image` or uploaded `image_file`, using one or more existing veth interfaces. It also accepts DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `update_container` | Updates interfaces, startup/logging/comment, DNS settings, env/mount lists, runtime identity, CPU/memory/Swap/SHM limits, stop and restart policies, entrypoint, command, healthcheck, hosts and tmpfs settings. |
 | `start_container` / `stop_container` | Requests a transition and returns the immediately observed RouterOS state. Starting may take time while RouterOS downloads or extracts an image. |
@@ -22,6 +23,8 @@ Names, interface identifiers, image references and RouterOS paths are validated 
 The listing omits `env-current`, `config-json`, default command metadata and `healthcheck-status`; those fields can expose environment values, image secrets, or arbitrary probe output.
 
 The prerequisite check reports unreadable values as unknown. It never enables container mode; RouterOS may require physical confirmation for that device-mode change.
+
+The networking check is read-only. It does not assess NAT/firewall policy, port exposure, or end-to-end reachability, and it makes no network changes.
 
 `run_container_command` is marked dangerous because it executes a command inside the image. It requires a running container, defaults to `no_sh`, limits the RouterOS shell session to 1–120 seconds, and caps collected SSH output at 32 KiB. It is unavailable while Safe Mode is active and is omitted when sensitive hiding is enabled; command output may contain credentials or private data.
 

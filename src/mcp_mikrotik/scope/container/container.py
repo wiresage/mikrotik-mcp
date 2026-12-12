@@ -322,6 +322,41 @@ async def mikrotik_check_container_prerequisites(
     )
 
 
+@mcp.tool(name="check_container_networking", annotations=annotate(READ, "Check Container Networking"))
+async def mikrotik_check_container_networking(
+    ctx: Context,
+    interfaces: List[str],
+    device: Optional[str] = None,
+) -> str:
+    """Inspects veth, bridge-port, IPv4 and IPv6 configuration for container interfaces."""
+    if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
+        return "Error: provide one or more valid veth interface names."
+    if len(set(interfaces)) != len(interfaces):
+        return "Error: veth interface names must be unique."
+    await ctx.info("Checking container network configuration")
+    sections = []
+    for interface in interfaces:
+        sections.append(f"INTERFACE {interface}")
+        queries = (
+            ("veth", f'/interface/veth print detail proplist=name,address,gateway,gateway6,dhcp,dhcp-address where name="{ros_quoted(interface)}"'),
+            ("bridge ports", f'/interface/bridge/port print detail proplist=bridge,interface where interface="{ros_quoted(interface)}"'),
+            ("IPv4 addresses", f'/ip/address print detail proplist=address,interface where interface="{ros_quoted(interface)}"'),
+            ("IPv6 addresses", f'/ipv6/address print detail proplist=address,interface where interface="{ros_quoted(interface)}"'),
+        )
+        for title, command in queries:
+            result = await execute_mikrotik_command(command, ctx, device=device)
+            if _cli_error(result):
+                detail = result.strip()
+                sections.append(f"{title}: unable to read ({detail})")
+            elif has_item_rows(result):
+                sections.append(f"{title}:\n{result.strip()}")
+            else:
+                sections.append(f"{title}: no matching entries")
+    return "CONTAINER NETWORK CHECK (read-only):\n\n" + "\n\n".join(sections) + (
+        "\n\nThis check does not validate NAT/firewall policy and does not change network configuration."
+    )
+
+
 @mcp.tool(name="create_container", annotations=annotate(WRITE, "Create Container"))
 async def mikrotik_create_container(
     ctx: Context,

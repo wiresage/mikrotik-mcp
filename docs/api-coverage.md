@@ -19,7 +19,7 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save and bounded one-shot container commands. Check-update and network setup remain planned. The privileged property is intentionally excluded by project policy.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save, bounded one-shot commands and read-only network inspection. Check-update and network changes remain planned. The privileged property is intentionally excluded by project policy.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`
@@ -635,6 +635,7 @@ it does not prove runtime correctness on every RouterOS version.
 
 These tools do not map to a single RouterOS menu command.
 
+- [x] `check_container_networking` — composite — Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.
 - [x] `check_container_prerequisites` — composite — Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.
 - [x] `list_devices` — server — Inventory discovery; no RouterOS command.
 - [x] `safe_mode_status` — interactive — Reads the persistent safe-mode shell state.
