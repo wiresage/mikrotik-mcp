@@ -64,7 +64,8 @@
 
 - **2026-12-13，只读检查：** 已连接设备报告 RouterOS 7.25.3，`container` 包已安装；当前没有 veth 接口。
 - 该连接只提供结构化只读工具，没有调用本工程 SSH/MCP 工具的入口。当前未在这台设备上创建容器或网络资源，也未验证容器生命周期、镜像拉取及 firewall 检索命令；这些仍须在有隔离测试网络和 veth 的 RouterOS 7.25.3 环境完成。
-- **2026-12-13，集成测试尝试：** `uv run pytest -m integration -q` 收集到 4 项并全部跳过；本机 Docker daemon 未运行，隔离 RouterOS 容器无法启动。仓库新增的 veth 生命周期集成用例会在容器包已启用且 device-mode 允许时执行；当前 direct mount 与 `/container` 工作流仍未完成真实设备验证。
+- **2026-12-13，集成验证：** 启动 Docker Desktop 后，`uv run pytest -m integration -q` 得到 3 passed、1 skipped；现有用户管理集成通过，veth 用例因隔离 RouterOS 镜像没有启用 `container` 包而跳过。新 veth 生命周期和 direct mount 尚未得到设备实测证明。
+- 连接的 RouterOS 7.25.3 设备已确认安装 `container` 包，但当前没有 veth；其 MCP 连接只提供结构化只读工具。需要准备包/device-mode 已启用且有隔离 veth 网络的 RouterOS 7.25.3 环境，继续验证 `/interface/veth` 与 `/container` 工作流。
 
 ### 建议交付切片
 
