@@ -32,9 +32,12 @@ from mcp_mikrotik.scope.container.container import (
     mikrotik_create_container,
     mikrotik_list_containers,
     mikrotik_remove_container,
+    mikrotik_repull_container,
     mikrotik_run_container_command,
+    mikrotik_save_container_image,
     mikrotik_start_container,
     mikrotik_stop_container,
+    mikrotik_update_container_image,
 )
 from mcp_mikrotik.scope.container.envs import (
     mikrotik_create_container_env,
@@ -49,6 +52,7 @@ from mcp_mikrotik.scope.container.mounts import (
 )
 from mcp_mikrotik.connector import execute_mikrotik_command
 from mcp_mikrotik.scope.system.backup import mikrotik_upload_file
+from mcp_mikrotik.scope.system.backup import mikrotik_download_file
 
 
 def _make_ctx():
@@ -84,6 +88,29 @@ def _wait_for_container_state(ctx, name: str, expected: str, timeout_seconds: in
             pytest.fail(f"Container '{name}' entered a failed state while waiting for {expected}:\n{observed}")
         time.sleep(5)
     pytest.fail(f"Container '{name}' did not reach {expected} within {timeout_seconds}s:\n{observed}")
+
+
+def _wait_for_image_operation(ctx, name: str, timeout_seconds: int = 300) -> str:
+    """Wait for repull/update to settle in stopped state or report a download failure."""
+    deadline = time.monotonic() + timeout_seconds
+    observed = ""
+    stopped_observations = 0
+    while time.monotonic() < deadline:
+        observed = asyncio.run(mikrotik_list_containers(ctx, name=name))
+        if re.search(r"(?i)status=(?:error|failed)", observed) or re.search(
+            r"(?m)^\s*\d+\s+F(?:\s|$)", observed
+        ):
+            pytest.fail(f"Image operation failed for container '{name}':\n{observed}")
+        if re.search(r"(?i)status=stopped", observed) or re.search(
+            r"(?m)^\s*\d+\s+S(?:\s|$)", observed
+        ):
+            stopped_observations += 1
+            if stopped_observations >= 3:
+                return observed
+        else:
+            stopped_observations = 0
+        time.sleep(2)
+    pytest.fail(f"Image operation did not settle for '{name}' within {timeout_seconds}s:\n{observed}")
 
 
 def _docker_available() -> bool:
@@ -819,3 +846,124 @@ class TestMikroTikUserIntegration:
                 asyncio.run(execute_mikrotik_command(
                     f'/file remove [find where name="{source_dir}"]', ctx
                 ))
+
+    def test_08_container_save_repull_update_workflow(self, mikrotik_container, tmp_path):
+        """Save a RouterOS OCI archive, repull and update the image, then verify it still runs."""
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        suffix = uuid.uuid4().hex[:10]
+        name = f"mcp-imageops-{suffix}"
+        veth_name = f"mcp-imageops-{suffix}"
+        archive_name = f"mcp-imageops-{suffix}.tar"
+        container_created = False
+        veth_created = False
+        archive_saved = False
+        try:
+            veth_result = asyncio.run(mikrotik_create_veth_interface(
+                ctx, name=veth_name, comment="MCP image operations integration"
+            ))
+            assert "created" in veth_result.lower(), veth_result
+            veth_created = True
+
+            created = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=name,
+                interfaces=[veth_name],
+                remote_image="docker.io/library/busybox:1.36",
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in created.lower(), created
+            container_created = True
+            _wait_for_container_state(ctx, name, "stopped", timeout_seconds=300)
+
+            started = asyncio.run(mikrotik_start_container(ctx, name=name))
+            assert "request accepted" in started.lower(), started
+            _wait_for_container_state(ctx, name, "running", timeout_seconds=300)
+            command_result = asyncio.run(mikrotik_run_container_command(
+                ctx, name=name, command="echo image-ops-before", timeout_seconds=10
+            ))
+            assert "image-ops-before" in command_result, command_result
+
+            stopped = asyncio.run(mikrotik_stop_container(ctx, name=name))
+            assert "request accepted" in stopped.lower(), stopped
+            _wait_for_container_state(ctx, name, "stopped", timeout_seconds=60)
+
+            saved = asyncio.run(mikrotik_save_container_image(
+                ctx,
+                name=name,
+                file=archive_name,
+                image_name="localhost/mcp-imageops:integration",
+                commit_changes=True,
+            ))
+            assert f"saved to '{archive_name}'" in saved.lower(), saved
+            archive_saved = True
+            downloaded = asyncio.run(mikrotik_download_file(ctx, filename=archive_name))
+            prefix = "FILE_CONTENT_BASE64:"
+            assert downloaded.startswith(prefix), downloaded[:100]
+            archive_bytes = base64.b64decode(downloaded[len(prefix):], validate=True)
+            (tmp_path / archive_name).write_bytes(archive_bytes)
+            with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:*") as archive:
+                archive_members = archive.getmembers()
+            assert archive_bytes and archive_members, "RouterOS save produced an empty archive."
+            if not any(member.name in {"index.json", "manifest.json"} for member in archive_members):
+                print(
+                    "RouterOS save archive did not expose a standard OCI/Docker manifest: "
+                    f"{[(member.name, member.size) for member in archive_members]}"
+                )
+
+            repull = asyncio.run(mikrotik_repull_container(ctx, name=name))
+            assert "request accepted" in repull.lower(), repull
+            _wait_for_image_operation(ctx, name)
+
+            update = asyncio.run(mikrotik_update_container_image(ctx, name=name))
+            assert "request accepted" in update.lower(), update
+            _wait_for_image_operation(ctx, name)
+
+            started = asyncio.run(mikrotik_start_container(ctx, name=name))
+            assert "request accepted" in started.lower(), started
+            _wait_for_container_state(ctx, name, "running", timeout_seconds=300)
+            command_result = asyncio.run(mikrotik_run_container_command(
+                ctx, name=name, command="echo image-ops-after", timeout_seconds=10
+            ))
+            assert "image-ops-after" in command_result, command_result
+            stopped = asyncio.run(mikrotik_stop_container(ctx, name=name))
+            assert "request accepted" in stopped.lower(), stopped
+            _wait_for_container_state(ctx, name, "stopped", timeout_seconds=60)
+            removed = asyncio.run(mikrotik_remove_container(ctx, name=name))
+            assert "removed" in removed.lower(), removed
+            container_created = False
+        finally:
+            if container_created:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    asyncio.run(mikrotik_stop_container(ctx, name=name))
+                try:
+                    _wait_for_container_state(ctx, name, "stopped", timeout_seconds=60)
+                except Exception as cleanup_error:
+                    print(f"Warning: Could not confirm stopped container during cleanup: {cleanup_error}")
+                else:
+                    asyncio.run(mikrotik_remove_container(ctx, name=name))
+            if archive_saved:
+                archive_count = asyncio.run(execute_mikrotik_command(
+                    f'/file print count-only where name="{archive_name}"', ctx
+                ))
+                if archive_count.strip() == "1":
+                    asyncio.run(execute_mikrotik_command(
+                        f'/file remove [find where name="{archive_name}"]', ctx
+                    ))
+            if veth_created:
+                current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
+                if veth_name in current:
+                    asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))

@@ -47,6 +47,8 @@ Image repull and update replace image data and may take time; use them only for 
 
 `save_container_image` refuses to overwrite an existing archive. The saved archive can include environment values, root-directory content and RouterOS container settings. With `commit_changes=true`, RouterOS also commits root-directory content and settings into the OCI image configuration. Treat the archive as sensitive and ensure sufficient storage is available.
 
+On the RouterOS 7.25.3 x86 CHR test image, both default and committed saves produced a downloadable non-empty tar, but inspection found no standard `index.json` or `manifest.json` (only a `blobs/sha256/layer` entry). The test confirms RouterOS save and transfer behavior; verify cross-tool OCI compatibility on the target RouterOS device before relying on it.
+
 ## Before creating a container
 
 - Install the RouterOS `container` package and have an administrator enable container mode in device-mode. Enabling it requires physical confirmation; the MCP tools do not attempt it.
