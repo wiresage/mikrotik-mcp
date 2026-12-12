@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 197/370 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 158 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 201/370 in-scope commands implemented (54%) · **Partial:** 7 · **Planned:** 154 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -19,19 +19,19 @@ it does not prove runtime correctness on every RouterOS version.
 ## Containers
 
 - [ ] **Containers** (`/container`)
-  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped. Config, envs, mounts, shell, image maintenance and network setup remain planned.
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update. Check-update, save, shell and network setup remain planned.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`
   - [x] `remove` — `remove_container`
   - [ ] `save` — not implemented
   - [ ] `check-update` — not implemented
-  - [ ] `kill` — not implemented
-  - [ ] `repull` — not implemented
-  - [ ] `restart` — not implemented
+  - [x] `kill` — `kill_container`
+  - [x] `repull` — `repull_container`
+  - [x] `restart` — `restart_container`
   - [x] `start` — `start_container`
   - [x] `stop` — `stop_container`
-  - [ ] `update` — not implemented
+  - [x] `update` — `update_container_image`
 - [x] **Container settings** (`/container/config`)
   - Registry, extraction directory, global memory high limit and credentials; the registry password is never read back.
   - [x] `print` — `get_container_config`

@@ -27,7 +27,8 @@ def test_container_tools_are_registered():
     names = {tool.name for tool in mcp._tool_manager.list_tools()}
     assert {
         "list_containers", "create_container", "update_container",
-        "remove_container", "start_container", "stop_container",
+        "remove_container", "start_container", "stop_container", "restart_container",
+        "kill_container", "repull_container", "update_container_image",
     } <= names
 
 
@@ -182,3 +183,33 @@ def test_lifecycle_reports_refusal(ctx, monkeypatch):
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_stop_container, ctx, name="dns")
     assert "Failed to stop" in result
+
+
+@pytest.mark.parametrize("tool,action", [
+    (module.mikrotik_restart_container, "restart"),
+    (module.mikrotik_repull_container, "repull"),
+    (module.mikrotik_update_container_image, "update"),
+])
+def test_targeted_image_operations_verify_state(ctx, monkeypatch, tool, action):
+    executor = Executor("1", "", 'Flags: X\n 0 S name="dns" status=stopped\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(tool, ctx, name="dns")
+    assert f"{action.capitalize()} request accepted" in result
+    assert executor.commands[1][0] == f'/container/{action} [find where name="dns"]'
+
+
+def test_kill_container_requires_named_signal_and_reports_state(ctx, monkeypatch):
+    executor = Executor("1", "", 'Flags: X\n 0 S name="dns" status=stopped\n')
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_kill_container, ctx, name="dns", signal=9)
+    assert "Kill request accepted" in result
+    assert executor.commands[1][0] == '/container/kill [find where name="dns"] signal=9'
+
+
+def test_targeted_operation_reports_refusal_and_missing_name(ctx, monkeypatch):
+    executor = Executor("1", "not enough permissions (9)")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    assert "Failed to repull" in call(module.mikrotik_repull_container, ctx, name="dns")
+    executor = Executor("0")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    assert call(module.mikrotik_update_container_image, ctx, name="missing") == "Container 'missing' not found."

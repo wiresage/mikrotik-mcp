@@ -362,3 +362,55 @@ async def mikrotik_start_container(ctx: Context, name: str, device: Optional[str
 async def mikrotik_stop_container(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Stops a container and reports its current RouterOS state."""
     return await _lifecycle("stop", name, ctx, device)
+
+
+async def _targeted_operation(
+    action: str, name: str, ctx: Context, device: Optional[str], argument: Optional[str] = None
+) -> str:
+    if not _valid_name(name):
+        return "Error: invalid container name."
+    await ctx.info(f"{action.capitalize()} container: name={name}")
+    where = _where(name)
+    if await is_missing(_MENU, where, ctx, device, execute_mikrotik_command):
+        return f"Container '{name}' not found."
+    suffix = f" {argument}" if argument else ""
+    result = await execute_mikrotik_command(
+        f"{_MENU}/{action} [find where {where}]{suffix}", ctx, device=device
+    )
+    if refused(result):
+        return f"Failed to {action} container '{name}': {result.strip()}"
+    state = await execute_mikrotik_command(
+        f"{_MENU} print detail proplist={_SAFE_PROPLIST} where {where}", ctx, device=device
+    )
+    if not has_item_rows(state):
+        return f"{action.capitalize()} request accepted, but container '{name}' could not be verified."
+    return f"{action.capitalize()} request accepted for '{name}'. Current RouterOS state:\n\n{state}"
+
+
+@mcp.tool(name="restart_container", annotations=annotate(WRITE_IDEMPOTENT, "Restart Container"))
+async def mikrotik_restart_container(ctx: Context, name: str, device: Optional[str] = None) -> str:
+    """Restarts a running container and reports its current RouterOS state."""
+    return await _targeted_operation("restart", name, ctx, device)
+
+
+@mcp.tool(name="kill_container", annotations=annotate(DESTRUCTIVE, "Kill Container"))
+async def mikrotik_kill_container(
+    ctx: Context,
+    name: str,
+    signal: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+    device: Optional[str] = None,
+) -> str:
+    """Sends a selected Unix signal to the container process."""
+    return await _targeted_operation("kill", name, ctx, device, f"signal={signal}")
+
+
+@mcp.tool(name="repull_container", annotations=annotate(DESTRUCTIVE, "Repull Container Image"))
+async def mikrotik_repull_container(ctx: Context, name: str, device: Optional[str] = None) -> str:
+    """Re-pulls and extracts the configured container image."""
+    return await _targeted_operation("repull", name, ctx, device)
+
+
+@mcp.tool(name="update_container_image", annotations=annotate(DESTRUCTIVE, "Update Container Image"))
+async def mikrotik_update_container_image(ctx: Context, name: str, device: Optional[str] = None) -> str:
+    """Replaces the configured container image with the repository version."""
+    return await _targeted_operation("update", name, ctx, device)

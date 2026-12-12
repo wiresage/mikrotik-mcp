@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 完成单测验证；P1 配置资源和常用运行属性已实现，扩展尚未完成。** 已增加容器列表、创建、常用更新、start/stop、停止态确认后删除，以及全局配置、env 和 mount 资源管理；镜像维护、shell、healthcheck/devices/privileged 属性、网络配置及设备集成验证仍未实现。
+- **当前状态：P0 完成单测验证；P1 配置资源和常用运行属性已实现；P2 生命周期与镜像操作已覆盖主要命令。** 已增加容器列表、创建、常用更新、start/stop/restart/kill、repull/update、停止态确认后删除，以及全局配置、env 和 mount 资源管理；check-update、save、shell、healthcheck/devices/privileged 属性、网络配置及设备集成验证仍未实现。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -52,7 +52,7 @@
 | P1 | 扩展容器运行属性 | 已实现多 veth、hostname/domain/workdir、DNS、env/mount 列表、user、CPU 亲和、内存/Swap 限制、restart policy、entrypoint/cmd；healthcheck、devices、privileged、tmpfs 等后续实现 |
 | P1 | 镜像文件工作流 | 复用 SFTP 上传已有 archive；创建时校验文件路径及架构前置条件；说明磁盘空间、tmpdir 和提取状态 |
 | P1 | API coverage 与参考文档完整更新 | `docs/api-coverage.yml` 标记准确 status/tools/params/manual_paths；运行生成与结构检查 |
-| P2 | repull、update、kill | 区分更新/覆盖数据风险；repull/update 使用高风险标注并要求精确目标；kill 单列破坏性注解 |
+| P2 | repull、update、kill、restart | 已实现精确名称目标、操作后状态复核；repull/update/kill 标记为破坏性，kill 要求显式信号 |
 | P2 | 有界 shell/命令执行 | 设计固定时限、输出上限、用户参数、`no-sh` 语义和拒绝策略；如不能安全约束，则只实现有限交互会话或将 shell 明确保留为不支持 |
 | P2 | 只读部署前检查 | 检查 package、device-mode 状态（可读范围内）、资源/架构、目标接口和已存在 env/mount；返回可操作的缺项，而不自动启用特权功能 |
 | P2 | 容器网络编排辅助 | 可先做只读检查/配置规划；若实现变更，拆到 veth/bridge/IP/firewall 所属 area，逐条复核并说明暴露端口风险 |
