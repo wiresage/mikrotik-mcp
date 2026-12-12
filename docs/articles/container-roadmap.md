@@ -71,6 +71,7 @@
 - **2026-12-13，本地归档上传与导入验证：** 新增集成用例用 Docker 29 导出 amd64 BusyBox 镜像，将 OCI image-store 内容转换为单平台 Docker archive，经 `upload_file` 上传，再用 `/container add file=...` 导入、启动并运行有界命令，最后清理容器、veth 和归档；7.25.3 CHR 单项验证通过。未经筛选的 Docker 29 多平台 OCI archive 在该 RouterOS 上进入 `DOWNLOAD/EXTRACT FAILED`，因此测试显式生成兼容的单平台 Docker archive。该失败状态也暴露删除工具未接受 RouterOS 的 `F` 终态；现已将明确的下载/解压失败状态视为非运行态并补充单测。
 - **2026-12-13，env/mount 持久化验证：** 新增 RouterOS 7.25.3 集成测试，创建 `/container/envs` 与 `/container/mounts` 列表，启动 BusyBox 读取 env 值并写入挂载目录；删除首个容器后更新 env list，再创建第二个容器，确认读取到更新值且挂载文件仍存在。测试同时确认 env list 读取不暴露变量值。单项和完整集成组验证通过。
 - **2026-12-13，save/repull/update 集成验证：** 在 7.25.3 CHR 上成功保存容器、经 `download_file` 读回非空 tar、执行 repull 与 update 并等待 RouterOS 回到 stopped，之后重启容器并运行命令；单项验证通过。保存归档（默认模式和 `commit_changes=true`）均可下载，但本机解析只观察到 `blobs/sha256/layer`，没有常规 `index.json`/`manifest.json`；因此目前只确认 RouterOS 内部保存、传输和镜像维护操作，不宣称该文件可直接导入 Docker/Podman。此格式差异仍需在其他 RouterOS 设备或版本上复核。命令超时和实体设备行为仍待验证。
+- **2026-12-13，有界命令超时集成验证：** 在 7.25.3 CHR 运行 `sleep 30` 并设置 2 秒 RouterOS shell timeout，命令在 15 秒内返回 `exited with signal 9`；工具现在将该结果标为“未正常完成”，后续短命令仍能在容器内成功运行。单项集成验证通过；实体设备行为仍待验证。
 - 连接的实体 RouterOS 7.25.3 设备已确认安装 `container` 包，但当前没有 veth；其 MCP 连接只提供结构化只读工具。本地 x86 CHR 已验证 `/interface/veth` 生命周期及远程镜像的基本容器生命周期；物理 RouterBOARD、不同架构和其真实网络拓扑仍需补验。
 
 ### 建议交付切片

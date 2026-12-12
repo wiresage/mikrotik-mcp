@@ -39,6 +39,8 @@ The networking and firewall checks are read-only. `inspect_container_firewall` u
 
 `run_container_command` is marked dangerous because it executes a command inside the image. It requires a running container, defaults to `no_sh`, limits the RouterOS shell session to 1–120 seconds, and caps collected SSH output at 32 KiB. It is unavailable while Safe Mode is active and is omitted when sensitive hiding is enabled; command output may contain credentials or private data.
 
+On RouterOS 7.25.3, a command stopped by its shell timeout can return `exited with signal 9`; the tool reports this as termination before normal completion instead of successful completion.
+
 `default_dns_servers` overrides inherited RouterOS DNS for the container. `shm_size` sets `/dev/shm` capacity in bytes. `stop_signal` selects a signal number from 1 to 31, and `stop_time` uses RouterOS `HH:MM:SS` format.
 
 Changing properties on a running container may restart it. `memory-max` can terminate a container that exceeds the configured limit; `swap-max` requires swap to be enabled in device-mode. `entrypoint`, `cmd` and `healthcheck_cmd` are redacted from command logs and notifications because they may contain sensitive arguments. Healthcheck intervals use RouterOS `HH:MM:SS` format; `tmpfs` entries use `SIZE@/path`, such as `64M@/tmp`, and host mappings use `hostname=IP`.

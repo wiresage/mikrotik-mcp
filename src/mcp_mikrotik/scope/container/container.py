@@ -994,6 +994,13 @@ async def mikrotik_run_container_command(
         redact=redact,
         max_output_bytes=_MAX_CONTAINER_COMMAND_OUTPUT,
     )
+    signal_exit = re.search(r"(?i)\bexited with signal\s+(\d+)\b", result)
+    if signal_exit:
+        detail = redact_sensitive_text(result.strip(), redact)
+        return (
+            f"Container command terminated before normal completion (signal {signal_exit.group(1)}, "
+            f"timeout={timeout_seconds}s, output limit={_MAX_CONTAINER_COMMAND_OUTPUT} bytes).\n\n{detail}"
+        )
     if result.startswith("Error") or _cli_error(result):
         detail = redact_sensitive_text(result.strip(), redact)
         return f"Container command failed: {detail}"

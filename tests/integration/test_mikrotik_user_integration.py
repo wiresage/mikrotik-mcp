@@ -967,3 +967,74 @@ class TestMikroTikUserIntegration:
                 current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
                 if veth_name in current:
                     asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))
+
+    def test_09_container_command_timeout_is_enforced(self, mikrotik_container):
+        """Confirm RouterOS stops waiting for a one-shot command at its configured timeout."""
+        ctx = _make_ctx()
+        package_count = asyncio.run(execute_mikrotik_command(
+            '/system/package print count-only where name="container" and disabled=no', ctx
+        ))
+        if package_count.strip() != "1":
+            pytest.skip("RouterOS test image does not have the enabled container package.")
+        mode = asyncio.run(execute_mikrotik_command("/system/device-mode print", ctx))
+        if not re.search(r"(?im)^\s*container:\s*yes\b", mode):
+            pytest.skip("RouterOS container device-mode is disabled in the test image.")
+
+        suffix = uuid.uuid4().hex[:10]
+        name = f"mcp-timeout-{suffix}"
+        veth_name = f"mcp-timeout-{suffix}"
+        container_created = False
+        veth_created = False
+        try:
+            veth_result = asyncio.run(mikrotik_create_veth_interface(
+                ctx, name=veth_name, comment="MCP bounded command timeout integration"
+            ))
+            assert "created" in veth_result.lower(), veth_result
+            veth_created = True
+
+            created = asyncio.run(mikrotik_create_container(
+                ctx,
+                name=name,
+                interfaces=[veth_name],
+                remote_image="docker.io/library/busybox:1.36",
+                start_on_boot=False,
+                logging=True,
+                cmd="sleep 600",
+            ))
+            assert "was created" in created.lower(), created
+            container_created = True
+            _wait_for_container_state(ctx, name, "stopped", timeout_seconds=300)
+            started = asyncio.run(mikrotik_start_container(ctx, name=name))
+            assert "request accepted" in started.lower(), started
+            _wait_for_container_state(ctx, name, "running", timeout_seconds=300)
+
+            started_at = time.monotonic()
+            timeout_result = asyncio.run(mikrotik_run_container_command(
+                ctx, name=name, command="sleep 30", timeout_seconds=2
+            ))
+            elapsed = time.monotonic() - started_at
+            assert elapsed < 15, f"2-second RouterOS command timeout took {elapsed:.1f}s: {timeout_result}"
+            assert "terminated before normal completion" in timeout_result.lower(), timeout_result
+            assert "signal 9" in timeout_result.lower(), timeout_result
+
+            follow_up = asyncio.run(mikrotik_run_container_command(
+                ctx, name=name, command="echo timeout-still-running", timeout_seconds=10
+            ))
+            assert "timeout-still-running" in follow_up, follow_up
+        finally:
+            if container_created:
+                observed = asyncio.run(mikrotik_list_containers(ctx, name=name))
+                if re.search(r"(?i)status=(?:running|healthy)", observed) or re.search(
+                    r"(?m)^\s*\d+\s+[RCH](?:\s|$)", observed
+                ):
+                    asyncio.run(mikrotik_stop_container(ctx, name=name))
+                try:
+                    _wait_for_container_state(ctx, name, "stopped", timeout_seconds=60)
+                except Exception as cleanup_error:
+                    print(f"Warning: Could not confirm stopped container during cleanup: {cleanup_error}")
+                else:
+                    asyncio.run(mikrotik_remove_container(ctx, name=name))
+            if veth_created:
+                current = asyncio.run(mikrotik_list_veth_interfaces(ctx, name=veth_name))
+                if veth_name in current:
+                    asyncio.run(mikrotik_remove_veth_interface(ctx, name=veth_name))

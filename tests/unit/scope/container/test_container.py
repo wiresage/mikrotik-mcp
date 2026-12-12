@@ -665,3 +665,18 @@ def test_run_container_command_refuses_stopped_container_and_invalid_input(ctx, 
     result = call(module.mikrotik_run_container_command, ctx, name="app", command="id\n/system reboot")
     assert result.startswith("Error:")
     assert executor.commands == []
+
+
+def test_run_container_command_reports_routeros_timeout_termination(ctx, monkeypatch):
+    executor = Executor("1", 'Flags: X\n 0 R name="app" status=running\n', "exited with signal 9")
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_run_container_command,
+        ctx,
+        name="app",
+        command="sleep 30",
+        timeout_seconds=2,
+    )
+    assert "terminated before normal completion" in result
+    assert "signal 9" in result and "timeout=2s" in result
+    assert "command finished" not in result.lower()
