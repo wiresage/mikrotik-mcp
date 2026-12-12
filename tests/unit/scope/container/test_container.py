@@ -29,6 +29,7 @@ def test_container_tools_are_registered():
         "list_containers", "create_container", "update_container",
         "remove_container", "start_container", "stop_container", "restart_container",
         "kill_container", "repull_container", "update_container_image", "save_container_image",
+        "check_container_prerequisites",
     } <= names
 
 
@@ -280,5 +281,49 @@ def test_save_container_validates_archive_path_before_router_command(ctx, monkey
     executor = Executor()
     monkeypatch.setattr(module, "execute_mikrotik_command", executor)
     result = call(module.mikrotik_save_container_image, ctx, name="dns", file="disk1/../secret.tar")
+    assert result.startswith("Error:")
+    assert executor.commands == []
+
+
+def test_prerequisite_check_reads_package_mode_interfaces_and_lists(ctx, monkeypatch):
+    executor = Executor(
+        'Flags: X - DISABLED\n 0 name="container" version="7.25.3"\n',
+        'container=yes\n', "1", "0", "2",
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(
+        module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth-app"],
+        env_lists=["APP"], mount_lists=["DATA"], device="router-a",
+    )
+    assert "container package: installed" in result
+    assert "device-mode container: enabled" in result
+    assert "veth veth-app: present" in result
+    assert "env list APP: not found" in result
+    assert "mount list DATA: present" in result
+    assert "read-only" in result
+    assert executor.commands == [
+        ('/system/package print detail proplist=name,version where name="container"', "router-a"),
+        ("/system/device-mode print", "router-a"),
+        ('/interface/veth print count-only where name="veth-app"', "router-a"),
+        ('/container/envs print count-only where list="APP"', "router-a"),
+        ('/container/mounts print count-only where list="DATA"', "router-a"),
+    ]
+
+
+def test_prerequisite_check_reports_missing_and_unreadable_state(ctx, monkeypatch):
+    executor = Executor(
+        "Flags: X - DISABLED\n", "not enough permissions (9)", "0",
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth-app"])
+    assert "container package: not installed" in result
+    assert "device-mode container: unable to determine" in result
+    assert "veth veth-app: not found" in result
+
+
+def test_prerequisite_check_validates_names_before_reading(ctx, monkeypatch):
+    executor = Executor()
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth; reboot"])
     assert result.startswith("Error:")
     assert executor.commands == []

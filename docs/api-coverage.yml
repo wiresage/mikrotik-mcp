@@ -2839,6 +2839,9 @@ menus:
         status: planned
 
 server_tools:
+  check_container_prerequisites:
+    kind: composite
+    note: Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.
   list_devices:
     kind: server
     note: Inventory discovery; no RouterOS command.

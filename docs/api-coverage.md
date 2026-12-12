@@ -634,6 +634,7 @@ it does not prove runtime correctness on every RouterOS version.
 
 These tools do not map to a single RouterOS menu command.
 
+- [x] `check_container_prerequisites` — composite — Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.
 - [x] `list_devices` — server — Inventory discovery; no RouterOS command.
 - [x] `safe_mode_status` — interactive — Reads the persistent safe-mode shell state.
 - [x] `enable_safe_mode` — interactive — Opens a persistent shell and sends Ctrl-X.

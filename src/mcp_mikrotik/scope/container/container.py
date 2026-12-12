@@ -44,6 +44,15 @@ def _valid_path(path: str) -> bool:
     return bool(_PATH_RE.fullmatch(path)) and ".." not in path.split("/")
 
 
+def _count_result(result: str) -> Optional[int]:
+    value = result.strip()
+    return int(value) if value.isdigit() else None
+
+
+def _cli_error(result: str) -> bool:
+    return bool(re.search(r"(?i)(not enough permissions|failure:|error:|expected end of command|bad command name)", result))
+
+
 def _runtime_properties(
     *,
     hostname: Optional[str],
@@ -187,6 +196,83 @@ async def mikrotik_list_containers(
     if not has_item_rows(result):
         return f"Container '{name}' not found." if name else "No containers found."
     return f"CONTAINERS:\n\n{result}"
+
+
+@mcp.tool(name="check_container_prerequisites", annotations=annotate(READ, "Check Container Prerequisites"))
+async def mikrotik_check_container_prerequisites(
+    ctx: Context,
+    interfaces: List[str],
+    env_lists: Optional[List[str]] = None,
+    mount_lists: Optional[List[str]] = None,
+    device: Optional[str] = None,
+) -> str:
+    """Checks RouterOS container prerequisites without changing device configuration."""
+    if not interfaces or any(not _INTERFACE_RE.fullmatch(value) for value in interfaces):
+        return "Error: provide one or more valid veth interface names."
+    if len(set(interfaces)) != len(interfaces):
+        return "Error: veth interface names must be unique."
+    for field, values in (("env_lists", env_lists), ("mount_lists", mount_lists)):
+        if values is not None and (not values or any(not valid_list(value) for value in values) or len(set(values)) != len(values)):
+            return f"Error: {field} must contain unique valid list names."
+
+    await ctx.info("Checking RouterOS container prerequisites")
+    results = []
+
+    package = await execute_mikrotik_command(
+        '/system/package print detail proplist=name,version where name="container"', ctx, device=device
+    )
+    if _cli_error(package):
+        results.append("container package: unable to read status")
+    elif not re.search(r'\bname="?container"?', package):
+        results.append("container package: not installed")
+    else:
+        package_row = next((line for line in package.splitlines() if re.search(r'\bname="?container"?', line)), "")
+        if re.search(r"^\s*\d+\s+X(?:\s|$)", package_row):
+            results.append("container package: installed but disabled")
+        elif re.search(r"^\s*\d+\s+A(?:\s|$)", package_row):
+            results.append("container package: available but not installed")
+        else:
+            results.append("container package: installed")
+
+    mode = await execute_mikrotik_command("/system/device-mode print", ctx, device=device)
+    mode_match = re.search(r"(?i)\bcontainer=(yes|no)\b", mode)
+    if mode_match:
+        results.append(f"device-mode container: {'enabled' if mode_match.group(1).lower() == 'yes' else 'disabled'}")
+    else:
+        results.append("device-mode container: unable to determine")
+
+    for interface in interfaces:
+        count_result = await execute_mikrotik_command(
+            f'/interface/veth print count-only where name="{ros_quoted(interface)}"', ctx, device=device
+        )
+        count = _count_result(count_result)
+        if count is None:
+            results.append(f"veth {interface}: unable to determine")
+        elif count == 0:
+            results.append(f"veth {interface}: not found")
+        else:
+            results.append(f"veth {interface}: present")
+
+    for menu, values in (("/container/envs", env_lists), ("/container/mounts", mount_lists)):
+        if values is None:
+            continue
+        selector = "list"
+        for value in values:
+            count_result = await execute_mikrotik_command(
+                f'{menu} print count-only where {selector}="{ros_quoted(value)}"', ctx, device=device
+            )
+            count = _count_result(count_result)
+            label = "env list" if menu.endswith("envs") else "mount list"
+            if count is None:
+                results.append(f"{label} {value}: unable to determine")
+            elif count == 0:
+                results.append(f"{label} {value}: not found")
+            else:
+                results.append(f"{label} {value}: present")
+
+    return "CONTAINER PREREQUISITES:\n- " + "\n- ".join(results) + (
+        "\n\nThis check is read-only. Container mode may require physical confirmation; enable it manually on the device."
+    )
 
 
 @mcp.tool(name="create_container", annotations=annotate(WRITE, "Create Container"))
