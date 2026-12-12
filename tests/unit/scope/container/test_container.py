@@ -488,6 +488,16 @@ def test_prerequisite_check_reads_package_mode_interfaces_and_lists(ctx, monkeyp
     ]
 
 
+def test_prerequisite_check_accepts_device_mode_colon_format(ctx, monkeypatch):
+    executor = Executor(
+        ' 0 name="container" version="7.25.3"\n',
+        "container: yes\n", "0",
+    )
+    monkeypatch.setattr(module, "execute_mikrotik_command", executor)
+    result = call(module.mikrotik_check_container_prerequisites, ctx, interfaces=["veth-app"])
+    assert "device-mode container: enabled" in result
+
+
 def test_prerequisite_check_reports_missing_and_unreadable_state(ctx, monkeypatch):
     executor = Executor(
         "Flags: X - DISABLED\n", "not enough permissions (9)", "0",

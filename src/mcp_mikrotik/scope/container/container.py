@@ -350,7 +350,7 @@ async def mikrotik_check_container_prerequisites(
             results.append("container package: installed")
 
     mode = await execute_mikrotik_command("/system/device-mode print", ctx, device=device)
-    mode_match = re.search(r"(?i)\bcontainer=(yes|no)\b", mode)
+    mode_match = re.search(r"(?i)\bcontainer\s*[:=]\s*(yes|no)\b", mode)
     if mode_match:
         results.append(f"device-mode container: {'enabled' if mode_match.group(1).lower() == 'yes' else 'disabled'}")
     else:
