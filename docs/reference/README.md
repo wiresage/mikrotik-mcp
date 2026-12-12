@@ -12,7 +12,11 @@ area with a single module the `README.md` is the page itself. See
 
 ### [Containers](container/README.md)
 
-- **[Containers](container/README.md)** - Container discovery, creation, startup, stop and removal
+- **[Containers](container/README.md)** - RouterOS container management
+- **[Container lifecycle](container/container.md)** - Discovery, creation, startup, stop and removal
+- **[Global settings](container/config.md)** - Registry, extraction directory, memory limit and credentials
+- **[Environment lists](container/envs.md)** - Variable list management with values hidden
+- **[Mount lists](container/mounts.md)** - Persistent RouterOS directory mounts
 
 ### [Devices](devices/README.md)
 

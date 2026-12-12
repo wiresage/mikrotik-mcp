@@ -42,7 +42,7 @@ Everything for one feature lives in one place: a package under `src/mcp_mikrotik
 | Area | What belongs in it | Modules |
 |---|---|---|
 | `devices` | The managed devices themselves: the inventory and the safe-mode session | `inventory`, `safe_mode` |
-| `container` | RouterOS `/container` lifecycle and container configuration | `container` |
+| `container` | RouterOS `/container` lifecycle, global configuration, environment and mount resources | `container`, `config`, `envs`, `mounts` |
 | `dhcp` | `/ip dhcp-server` and `/ipv6 dhcp-server` | `dhcp` |
 | `dns` | `/ip dns` | `dns` |
 | `firewall` | `/ip firewall` and `/ipv6 firewall`, IPv4 and IPv6 side by side | `filter`, `ipv6_filter`, `nat`, `raw`, `ipv6_raw`, `address_list` |

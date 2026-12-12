@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 187/354 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 197/370 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 158 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -18,14 +18,36 @@ it does not prove runtime correctness on every RouterOS version.
 
 ## Containers
 
-- [x] **Containers** (`/container`)
+- [ ] **Containers** (`/container`)
   - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, a constrained set of updates, start/stop and removal of containers confirmed stopped. Config, envs, mounts, shell, image maintenance and network setup remain planned.
   - [x] `add` — `create_container`
   - [x] `print` — `list_containers`
   - [x] `set` — `update_container`
   - [x] `remove` — `remove_container`
+  - [ ] `save` — not implemented
+  - [ ] `check-update` — not implemented
+  - [ ] `kill` — not implemented
+  - [ ] `repull` — not implemented
+  - [ ] `restart` — not implemented
   - [x] `start` — `start_container`
   - [x] `stop` — `stop_container`
+  - [ ] `update` — not implemented
+- [x] **Container settings** (`/container/config`)
+  - Registry, extraction directory, global memory high limit and credentials; the registry password is never read back.
+  - [x] `print` — `get_container_config`
+  - [x] `set` — `update_container_config`
+- [x] **Container environment variables** (`/container/envs`)
+  - Variable values can contain credentials; listing omits them and writes redact values from command logs and notifications.
+  - [x] `add` — `create_container_env`
+  - [x] `print` — `list_container_envs`
+  - [x] `set` — `update_container_env`
+  - [x] `remove` — `remove_container_env`
+- [x] **Container mounts** (`/container/mounts`)
+  - RouterOS source paths may be initialized from the container image when they do not exist; mount changes affect persistent data.
+  - [x] `add` — `create_container_mount`
+  - [x] `print` — `list_container_mounts`
+  - [x] `set` — `update_container_mount`
+  - [x] `remove` — `remove_container_mount`
 
 ## Interfaces
 

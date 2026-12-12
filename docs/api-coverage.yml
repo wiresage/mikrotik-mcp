@@ -27,6 +27,9 @@ sections:
   - title: Containers
     menus:
       - /container
+      - /container/config
+      - /container/envs
+      - /container/mounts
   - title: Interfaces
     menus:
       - /interface
@@ -201,6 +204,82 @@ menus:
       stop:
         status: implemented
         tools: [stop_container]
+      check-update:
+        status: planned
+      kill:
+        status: planned
+      repull:
+        status: planned
+      restart:
+        status: planned
+      save:
+        status: planned
+      update:
+        status: planned
+
+  /container/config:
+    title: Container settings
+    section: Containers
+    notes: Registry, extraction directory, global memory high limit and credentials; the registry password is never read back.
+    manual_paths: [/container/config]
+    commands:
+      print:
+        status: implemented
+        tools: [get_container_config]
+        params: [registry-url, tmpdir, memory-high, username]
+      set:
+        status: implemented
+        tools: [update_container_config]
+        params: [registry-url, tmpdir, memory-high, username, password]
+        accepted_gaps: [layer-dir, memory-max, swap-max]
+
+  /container/envs:
+    title: Container environment variables
+    section: Containers
+    notes: Variable values can contain credentials; listing omits them and writes redact values from command logs and notifications.
+    manual_paths: [/container/envs]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container_env]
+        params: [list, key, value]
+      print:
+        status: implemented
+        tools: [list_container_envs]
+        params: [list, key]
+        accepted_gaps: [value]
+      set:
+        status: implemented
+        tools: [update_container_env]
+        params: [list, key, value]
+      remove:
+        status: implemented
+        tools: [remove_container_env]
+        params: [list, key]
+
+  /container/mounts:
+    title: Container mounts
+    section: Containers
+    notes: RouterOS source paths may be initialized from the container image when they do not exist; mount changes affect persistent data.
+    manual_paths: [/container/mounts]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container_mount]
+        params: [list, src, dst, mode]
+      print:
+        status: implemented
+        tools: [list_container_mounts]
+        params: [list, src, dst, mode]
+      set:
+        status: implemented
+        tools: [update_container_mount]
+        params: [src, dst, mode]
+        accepted_gaps: [list]
+      remove:
+        status: implemented
+        tools: [remove_container_mount]
+        params: [list, dst]
 
   /interface:
     title: Interfaces (generic)

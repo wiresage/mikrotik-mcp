@@ -4,7 +4,7 @@
 
 ## 结论摘要
 
-- **当前状态：P0 首批工具已实现，扩展尚未完成。** 已增加列表、按 registry image/archive 创建、有限字段更新、start/stop 和停止态确认后删除；env/mount/config、镜像维护、shell、网络配置及设备集成验证仍未实现。
+- **当前状态：P0 完成单测验证；P1 配置资源已实现，扩展尚未完成。** 已增加容器列表、创建、有限更新、start/stop、停止态确认后删除，以及全局配置、env 和 mount 资源管理；镜像维护、shell、完整运行属性、网络配置及设备集成验证仍未实现。
 - **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
 - **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
 - **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
@@ -46,9 +46,9 @@
 | P0 | 创建、修改、删除容器基础工具 | 已实现：`add` 支持 remote-image/file；set/remove 先确认目标存在；delete 使用 `DESTRUCTIVE` 并要求确认停止态 |
 | P0 | start / stop 和状态验证 | 已实现：start/stop 使用幂等写注解；识别拒绝并读取操作后的状态；响应不会把请求接受误报为已运行 |
 | P0 | 单元测试覆盖与拒绝测试 | 已添加精确命令、拒绝、缺失、空列表、输入校验与停止态测试；仍需执行测试及全局写真实性测试 |
-| P1 | `/container/config` 读取与安全修改 | registry URL、tmpdir、memory-high；username/password 单独写接口或明确脱敏；密码从不回显、不进日志 |
-| P1 | `/container/envs` 管理 | list/key/value CRUD；value 使用 `ros_quoted()`；敏感 key 的读取和输出遮蔽策略明确 |
-| P1 | `/container/mounts` 管理 | list/src/dst CRUD；路径校验和删除引用检查；说明 src 可能初始化持久数据，避免暗示无损 |
+| P1 | `/container/config` 读取与安全修改 | 已实现 registry URL、tmpdir、memory-high、username/password；密码永不回读，命令和通知显式脱敏；layer-dir、memory-max、swap-max 暂缺 |
+| P1 | `/container/envs` 管理 | 已实现按 list/key 的增删改查；列表只读名称、不返回 value；value 使用 `ros_quoted()` 并从日志/通知中脱敏 |
+| P1 | `/container/mounts` 管理 | 已实现 list/src/dst/mode 增删改查；校验路径；文档说明 src 缺失时 RouterOS 可能初始化持久数据 |
 | P1 | 扩展容器运行属性 | 逐项实现已验证字段和 enum/range；`devices`、资源限制、自动重启等对设备安全/资源的影响需有说明 |
 | P1 | 镜像文件工作流 | 复用 SFTP 上传已有 archive；创建时校验文件路径及架构前置条件；说明磁盘空间、tmpdir 和提取状态 |
 | P1 | API coverage 与参考文档完整更新 | `docs/api-coverage.yml` 标记准确 status/tools/params/manual_paths；运行生成与结构检查 |
@@ -62,7 +62,7 @@
 ### 建议交付切片
 
 1. **切片 A：只读基础 + create/start/stop/delete**（P0）。工具和测试已落地；完成本地验证及 7.25.3 设备行为确认后收尾。
-2. **切片 B：配置依赖**（P1）。增加全局配置、env、mount 和容器属性，完成秘密保护与持久路径提示。
+2. **切片 B：配置依赖**（P1）。全局配置、env 和 mount 工具与文档已完成；继续补齐容器属性后收尾。
 3. **切片 C：镜像维护和运维入口**（P2）。实现 update/repull/kill；shell 需单独评审超时、输出与权限边界。
 4. **切片 D：部署体验与兼容性**（P2/P3）。部署前检查、网络规划或编排、不同架构和 RouterOS 版本的设备验证。
 
