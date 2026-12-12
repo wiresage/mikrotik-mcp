@@ -10,6 +10,10 @@ area with a single module the `README.md` is the page itself. See
 
 ## Available Tool Categories
 
+### [Containers](container/README.md)
+
+- **[Containers](container/README.md)** - Container discovery, creation, startup, stop and removal
+
 ### [Devices](devices/README.md)
 
 - **[Inventory](devices/inventory.md)** - Managing multiple MikroTik devices

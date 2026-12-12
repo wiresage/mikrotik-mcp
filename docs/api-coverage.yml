@@ -24,6 +24,9 @@
 # Run `python scripts/api_coverage.py --write` after editing.
 
 sections:
+  - title: Containers
+    menus:
+      - /container
   - title: Interfaces
     menus:
       - /interface
@@ -164,6 +167,41 @@ sections:
       - /routing/table
 
 menus:
+  /container:
+    title: Containers
+    section: Containers
+    notes: >-
+      Initial RouterOS 7.25.3 support covers listing, creation from a remote
+      image or local archive, a constrained set of updates, start/stop and
+      removal of containers confirmed stopped. Config, envs, mounts, shell,
+      image maintenance and network setup remain planned.
+    manual_paths: [/container]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container]
+        params: [name, interface, remote-image, file, root-dir, start-on-boot, logging]
+        accepted_gaps: [check-certificate, cmd, comment, devices, dns, domain-name, entrypoint, env, envlists, hostname, labels, layer-dir, mount, mountlists, privileged, shell, stop-signal, stop-time, tmpfs, workdir]
+      print:
+        status: implemented
+        tools: [list_containers]
+        params: [name]
+      set:
+        status: implemented
+        tools: [update_container]
+        params: [start-on-boot, logging, comment]
+        accepted_gaps: [all-other-container-properties]
+      remove:
+        status: implemented
+        tools: [remove_container]
+        params: [name]
+      start:
+        status: implemented
+        tools: [start_container]
+      stop:
+        status: implemented
+        tools: [stop_container]
+
   /interface:
     title: Interfaces (generic)
     section: Interfaces
@@ -2784,8 +2822,6 @@ server_tools:
     note: Monitors real-time wireless interface status.
 
 excluded:
-  - menu: /container
-    reason: Container management is out of scope.
   - menu: /routing/bgp
     reason: Requires a dedicated routing scope.
   - menu: /routing/ospf

@@ -20,6 +20,7 @@ Complete documentation for MikroTik MCP.
 Complete tool documentation, organized by feature area ([full index](reference/README.md)):
 
 - **[Devices](reference/devices/README.md)** - [Inventory](reference/devices/inventory.md) · [Safe Mode](reference/devices/safe-mode.md)
+- **[Containers](reference/container/README.md)** - RouterOS container discovery and lifecycle management
 - **[DHCP](reference/dhcp/README.md)** - DHCP Server Management
 - **[DNS](reference/dns/README.md)** - DNS Management
 - **[Firewall](reference/firewall/README.md)** - [Filter rules](reference/firewall/filter.md) · [IPv6 filter rules](reference/firewall/ipv6-filter.md) · [NAT](reference/firewall/nat.md) · [Raw rules](reference/firewall/raw.md) · [Address lists](reference/firewall/address-list.md)
@@ -35,6 +36,10 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 ## Examples
 
 - **[Usage Examples](examples/usage-examples.md)** - Complete mcp-cli usage examples
+
+## Engineering plans
+
+- **[RouterOS `/container` assessment and roadmap](articles/container-roadmap.md)** - Current support status, full capability scope, prioritized work items and safety constraints
 
 ## Contributing
 

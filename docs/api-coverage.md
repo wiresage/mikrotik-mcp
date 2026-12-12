@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 181/348 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 187/354 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -15,6 +15,17 @@ Legend: `[x]` implemented/mapped or not applicable · `[ ]` not implemented, par
 Legacy v6 commands count as not implemented for RouterOS 7.
 A checked command means the tool exists and its declared parameters map to the manual;
 it does not prove runtime correctness on every RouterOS version.
+
+## Containers
+
+- [x] **Containers** (`/container`)
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, a constrained set of updates, start/stop and removal of containers confirmed stopped. Config, envs, mounts, shell, image maintenance and network setup remain planned.
+  - [x] `add` — `create_container`
+  - [x] `print` — `list_containers`
+  - [x] `set` — `update_container`
+  - [x] `remove` — `remove_container`
+  - [x] `start` — `start_container`
+  - [x] `stop` — `stop_container`
 
 ## Interfaces
 
@@ -628,7 +639,6 @@ These tools do not map to a single RouterOS menu command.
 
 | Menu | Reason |
 |---|---|
-| `/container` | Container management is out of scope. |
 | `/routing/bgp` | Requires a dedicated routing scope. |
 | `/routing/ospf` | Requires a dedicated routing scope. |
 | `/ip/hotspot` | Hotspot management is out of scope. |

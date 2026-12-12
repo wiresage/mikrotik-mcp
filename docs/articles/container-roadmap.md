@@ -1,0 +1,94 @@
+# RouterOS `/container` 能力评估与扩展路线图
+
+本文评估 MikroTik MCP 对 RouterOS 容器功能的支持，并给出实现完整 `/container` 管理能力的工作项和优先级。当前实现目标为 RouterOS **7.25.3**；手册中的某些最新字段可能来自 7.26，不能直接视为 7.25.3 支持。实施依据包括当前仓库代码与清单，以及 MikroTik 官方 [Container 手册](https://manual.mikrotik.com/docs/containers/)、[Container CLI reference](https://manual.mikrotik.com/docs/cli-reference/container/) 和 [Device-mode 手册](https://manual.mikrotik.com/docs/system/device-mode/)。设备实际 CLI 与 RouterOS 7.25.3 release changelog 是最终依据。
+
+## 结论摘要
+
+- **当前状态：P0 首批工具已实现，扩展尚未完成。** 已增加列表、按 registry image/archive 创建、有限字段更新、start/stop 和停止态确认后删除；env/mount/config、镜像维护、shell、网络配置及设备集成验证仍未实现。
+- **能力边界比 `/container` 主菜单更大。** 实际容器工作流还涉及 `/container/config`、`/container/envs`、`/container/mounts`、`/container/shell` 和生命周期命令；网络接入通常还要配置 `/interface/veth`、bridge、IP 与 firewall。镜像文件可由已有文件传输能力上传，但镜像架构、设备存储和容器功能开关均需考虑。
+- **建议按只读基础、配置资源、容器生命周期、受限命令执行、网络组合工作流逐步交付。** 不应把完整支持理解为一次性开放任意 RouterOS 命令。
+- **风险等级高。** 官方警告容器功能默认禁用、启用需要设备侧物理确认，第三方镜像可能扩大攻击面甚至危及 RouterOS 主机。因此，初始版本应只提供面向显式目标的工具，镜像更新、强制终止、删除和容器 shell 等能力必须使用诚实的写入/破坏性注解并进行严格输入校验。
+
+## 当前工程进度
+
+| 项目 | 当前情况 | 对扩展的影响 |
+|---|---|---|
+| Scope 架构 | 按 RouterOS 功能域拆分 `src/mcp_mikrotik/scope/<area>/`；新 area 需在 `app.py` 注册 | 建议新增 `scope/container/`，主模块按主菜单、envs、mounts、config、shell 拆分，保持 area 扁平 |
+| 工具约定 | MCP 工具使用 `READ`、`WRITE`、`WRITE_IDEMPOTENT`、`DESTRUCTIVE`、`DANGEROUS` 注解；命令经 SSH 执行 | 要明确区分建/改/启停/重拉镜像/删除/shell 执行等语义，并保持操作有界 |
+| RouterOS 写入校验 | `scope/_shared/results.py` 提供拒绝与缺失判断；成功写操作需复核，空输出不代表成功 | add/set/remove、start/stop/update 等必须覆盖拒绝响应及结果验证 |
+| 输入与秘密处理 | `ros_quoted()` 用于自由文本；敏感结果隐藏由 `configured_mcp_server.py` 配置 | env 值、registry 密码等需要转义、脱敏；不得在日志或 `ctx.info` 泄露秘密 |
+| 自动化保障 | 每个工具域有单测；API 清单由 `docs/api-coverage.yml` 生成 | 新工具必须同步 manifest、测试、参考文档；RouterOS 版本差异需设备验证 |
+| API 覆盖 | `/container` 已列入 `docs/api-coverage.yml`，首批 add/print/set/remove/start/stop 标记为 implemented | config/envs/mounts 与其他命令尚未实现；manifest notes 保留未覆盖边界 |
+| P0 首批进度 | 基础列表、创建、有限更新、启停和删除工具已纳入 manifest；已有单元测试与工具参考页 | 需要运行测试、coverage 检查，并在 7.25.3 设备确认命令行为；完整 P0 设备验证仍未完成 |
+
+## 完整能力范围
+
+“完整”在本路线图中指可安全管理 RouterOS 暴露的容器相关控制面，而不是实现 Docker API 或任意 shell。覆盖面建议如下：
+
+1. **发现和状态**：读取容器列表及状态/镜像架构/接口/启动策略等字段；读取全局 registry、tmpdir、内存限制设置；读取 env 和 mount 清单。对可能含秘密的字段实行隐藏或默认不返回。
+2. **容器配置及生命周期**：创建容器（远程镜像或本地归档）、读取/修改/删除、start、stop、kill、repull、update；提供名称/id 选择与每次操作后的状态复核。
+3. **容器运行属性**：支持 RouterOS 手册中可配置的属性，例如 `remote-image`、`file`、`root-dir`、`interface`、`mountlists`、`envlist`、`cmd`、`entrypoint`、`workdir`、`hostname`、`domain-name`、`dns`、`devices`、`cpu-list`、`user`、`logging`、`start-on-boot`、`auto-restart-interval`、`stop-signal`、`memory-high`、`memory-max`、`comment`。值域和可用性需按 RouterOS 版本核验。
+4. **依赖资源**：管理 `/container/envs`（list/key/value）和 `/container/mounts`（list/src/dst），以及 `/container/config`（registry-url、tmpdir、memory-high、username/password）。env 和 registry 凭据具有秘密属性。
+5. **运行时入口**：支持有时限的容器 shell / run 命令，或明确排除交互式 shell，仅提供有界命令执行。避免无超时等待、无限流式输出及任意命令拼接；`no-sh`、user 和 timeout 等参数要经过单独审查。
+6. **可选网络组合能力**：容器实际部署可能要求 veth、bridge、IP/IPv6、NAT、防火墙规则与端口转发。这些属于多个现有 area 的组合配置；宜先提供只读检查和方案/预览，再通过明确工具逐项变更，不要把其伪装成 `/container` CRUD。
+7. **设备前置条件和边界**：container package、device-mode 开关/物理确认、CPU 架构、镜像架构、内存与外部存储空间。MCP 可以检查并解释前置条件，但不能绕过物理确认或代替用户安装 package。
+
+## 工作列表与优先级
+
+优先级含义：**P0** 为建立安全且有用的首个可交付版本；**P1** 为补齐日常管理及依赖资源；**P2** 为完整运行时和部署体验；**P3** 为高风险或版本依赖较强的增强能力。
+
+| 优先级 | 工作项 | 验收要点 / 依赖 |
+|---|---|---|
+| P0 | 定义 area、工具命名、字段支持矩阵和 RouterOS 版本基线 | 列出 `/container` 子菜单、命令类型、只读/写入注解、敏感字段及版本差异；明确不支持任意命令代理 |
+| P0 | 建立 `scope/container/`、app 注册、area charter 和参考页骨架 | 符合仓库 layout 规则；文档、manifest 和注册同步提交 |
+| P0 | 容器列表、详情/状态 | 已实现列表和按名称查找；对 `print detail` 的 Flags legend 正确判断空结果；全局配置读取排在 P1 |
+| P0 | 安全共用层：容器选择器、校验和写结果确认 | 不将 print 序号当作跨连接稳定 id；名称/路径/数字/枚举校验；任何写命令的 stdout 都按拒绝处理并确认落地 |
+| P0 | 创建、修改、删除容器基础工具 | 已实现：`add` 支持 remote-image/file；set/remove 先确认目标存在；delete 使用 `DESTRUCTIVE` 并要求确认停止态 |
+| P0 | start / stop 和状态验证 | 已实现：start/stop 使用幂等写注解；识别拒绝并读取操作后的状态；响应不会把请求接受误报为已运行 |
+| P0 | 单元测试覆盖与拒绝测试 | 已添加精确命令、拒绝、缺失、空列表、输入校验与停止态测试；仍需执行测试及全局写真实性测试 |
+| P1 | `/container/config` 读取与安全修改 | registry URL、tmpdir、memory-high；username/password 单独写接口或明确脱敏；密码从不回显、不进日志 |
+| P1 | `/container/envs` 管理 | list/key/value CRUD；value 使用 `ros_quoted()`；敏感 key 的读取和输出遮蔽策略明确 |
+| P1 | `/container/mounts` 管理 | list/src/dst CRUD；路径校验和删除引用检查；说明 src 可能初始化持久数据，避免暗示无损 |
+| P1 | 扩展容器运行属性 | 逐项实现已验证字段和 enum/range；`devices`、资源限制、自动重启等对设备安全/资源的影响需有说明 |
+| P1 | 镜像文件工作流 | 复用 SFTP 上传已有 archive；创建时校验文件路径及架构前置条件；说明磁盘空间、tmpdir 和提取状态 |
+| P1 | API coverage 与参考文档完整更新 | `docs/api-coverage.yml` 标记准确 status/tools/params/manual_paths；运行生成与结构检查 |
+| P2 | repull、update、kill | 区分更新/覆盖数据风险；repull/update 使用高风险标注并要求精确目标；kill 单列破坏性注解 |
+| P2 | 有界 shell/命令执行 | 设计固定时限、输出上限、用户参数、`no-sh` 语义和拒绝策略；如不能安全约束，则只实现有限交互会话或将 shell 明确保留为不支持 |
+| P2 | 只读部署前检查 | 检查 package、device-mode 状态（可读范围内）、资源/架构、目标接口和已存在 env/mount；返回可操作的缺项，而不自动启用特权功能 |
+| P2 | 容器网络编排辅助 | 可先做只读检查/配置规划；若实现变更，拆到 veth/bridge/IP/firewall 所属 area，逐条复核并说明暴露端口风险 |
+| P3 | RouterOS 设备集成验证 | 对受支持的 RouterOS 7.x 版本实测 remote-image、file、状态异步转换、敏感字段、shell timeout、不同硬件架构；Docker RouterOS 无法覆盖的行为需真实硬件验证 |
+| P3 | 高风险细节与前向兼容 | 覆盖新版容器属性和多 IP/IPv6 veth 组合；明确各参数最早版本，不以 beta 观察直接宣称普遍支持 |
+
+### 建议交付切片
+
+1. **切片 A：只读基础 + create/start/stop/delete**（P0）。工具和测试已落地；完成本地验证及 7.25.3 设备行为确认后收尾。
+2. **切片 B：配置依赖**（P1）。增加全局配置、env、mount 和容器属性，完成秘密保护与持久路径提示。
+3. **切片 C：镜像维护和运维入口**（P2）。实现 update/repull/kill；shell 需单独评审超时、输出与权限边界。
+4. **切片 D：部署体验与兼容性**（P2/P3）。部署前检查、网络规划或编排、不同架构和 RouterOS 版本的设备验证。
+
+## 设计与安全约束
+
+- 容器启用开关由 Device-mode 控制，默认关闭且需要现场物理确认。MCP 工具应提示管理员手动完成前置步骤，不应提供绕过机制。
+- 不提供“执行任意 RouterOS 命令”或不受限制的 shell 参数拼接。shell 命令和用户输入都是高权限入口，应有硬性超时和输出边界，必要时不纳入首期。
+- 依据语义选择注解：读状态用 `READ`；add/create 用 `WRITE`；可重试的 set/start/stop 等根据幂等性选择 `WRITE_IDEMPOTENT`；remove/kill 用 `DESTRUCTIVE`；任何可能覆盖镜像、数据或导致设备失联的动作应评估 `DANGEROUS`。
+- 所有 RouterOS 写操作需识别“成功无输出、拒绝有输出”的行为并验证结果。状态可能异步变化，工具应提供有界轮询或明确返回“已接受，仍在准备/提取”。
+- 对任意文本统一用 `ros_quoted()`；对用户名、镜像名、接口、路径、timeout、CPU 列表等按类型校验。不要通过拼接列表查询构造未经验证的 `find`。
+- 容器 env、registry 密码以及任何可由 `print detail` 暴露的 secret 均不能进入 `ctx.info`、日志或明文测试 fixture；敏感隐藏模式需要实际验证。
+- 官方文档警告外部镜像可能危及 RouterOS 本身；交互结果应清楚标示目标镜像和设备。默认只触达用户明确指定的设备与容器，不自动批量启动或更新。
+
+## 完成定义
+
+当以下条件全部满足，才可把 `/container` 从 out-of-scope 移出：
+
+- 对目标 RouterOS 7.x 版本确认命令与字段；工具、注册和 `docs/api-coverage.yml` 覆盖所有已承诺子能力。
+- 每个写工具有成功/拒绝/缺失路径的单元测试；写真实性测试覆盖所有新增写入工具。
+- 每个工具有诚实的安全注解、输入校验、结果复核；秘密在正常和 sensitive-hiding 模式下都不会泄露。
+- 用户文档覆盖前置条件、持久存储、架构兼容、镜像来源、网络暴露、shell/更新/删除风险。
+- `uv run python scripts/api_coverage.py --write`、`--check` 与 `uv run pytest -m "not integration"` 通过；需要设备行为证明的部分另有集成验证记录。
+
+## 参考资料
+
+- [MikroTik RouterOS Container](https://help.mikrotik.com/docs/spaces/ROS/pages/84901929/Container)：菜单属性、config、env、mount、镜像拉取、网络示例、shell 与资源提示。
+- [MikroTik Device-mode](https://help.mikrotik.com/docs/spaces/ROS/pages/93749258/Device-mode)：容器功能默认限制与物理确认要求。
+- [MikroTik Packages](https://help.mikrotik.com/docs/spaces/ROS/pages/40992872/Packages)：container package 的平台支持信息。
+- [RouterOS 7.25.3 release notes](https://github.com/elseif/RouterOS/releases)：该版本修复 veth 延迟链路就绪后的 bridge port 状态问题。

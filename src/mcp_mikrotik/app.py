@@ -80,6 +80,7 @@ from mcp_mikrotik.scope import (  # noqa: F401, E402
     devices,
     dhcp,
     dns,
+    container,
     firewall,
     interfaces,
     ip,
