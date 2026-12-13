@@ -353,6 +353,9 @@ def test_update_bridge_success_and_silent_no_op(ctx, monkeypatch):
     assert out.startswith("Bridge updated successfully")
     assert '/interface bridge set [find name="bridge1"] protocol-mode=rstp priority=0x1000 vlan-filtering=yes dhcp-snooping=yes port-cost-mode=short' in run.sent
 
+    # unquoted, RouterOS 7.24 counts 0 and the tool reports a change that landed as failed
+    assert any("count-only" in c and 'port-cost-mode="short"' in c for c in run.sent)
+
     run2 = _scripted(count="1", after_count="0")
     b2 = _patch(monkeypatch, run2)
     out2 = _run(b2.mikrotik_update_bridge(ctx, name="bridge1", protocol_mode="rstp"))
