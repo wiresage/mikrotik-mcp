@@ -1,13 +1,17 @@
-from .._shared.quoting import ros_quoted
 import re
 from typing import Literal, Optional
 from ...connector import execute_mikrotik_command
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE_IDEMPOTENT, annotate
+from .._shared.quoting import ros_quoted
 from .._shared.selectors import has_item_rows
 from .._shared.results import refused, is_missing
 
-_INTERFACE_NAME_RE = re.compile(r"^[a-zA-Z0-9_\-\.\/<>\*]+$")
+# Both monitor commands answer with "key: value" lines that start with the name;
+# anything else is the router refusing, not data.
+_MONITOR_OUTPUT = re.compile(r"^\s*name:", re.MULTILINE)
+# print stats lays its counters out for 80 columns and drops what does not fit.
+_STATS_WIDTH = 250
 
 
 @mcp.tool(name="list_interfaces", annotations=annotate(READ, "List Interfaces"))
@@ -36,7 +40,7 @@ async def mikrotik_list_interfaces(
 
     filters = []
     if type_filter:
-        filters.append(f'type="{type_filter}"')
+        filters.append(f'type="{ros_quoted(type_filter)}"')
     if name_filter:
         filters.append(f'name~"{ros_quoted(name_filter)}"')
     if running_only:
@@ -47,7 +51,8 @@ async def mikrotik_list_interfaces(
     if filters:
         cmd += " where " + " ".join(filters)
 
-    result = await execute_mikrotik_command(cmd, ctx, device=device)
+    extra = {"terminal_width": _STATS_WIDTH} if stats else {}
+    result = await execute_mikrotik_command(cmd, ctx, device=device, **extra)
 
     if not result or result.strip() == "":
         return "No interfaces found matching the criteria."
@@ -82,14 +87,13 @@ async def mikrotik_monitor_interface_traffic(
     """Takes a single snapshot of real-time traffic statistics (bps, pps, drops, errors) on an interface."""
     await ctx.info(f"Measuring traffic snapshot on interface: name={name}")
 
-    if not _INTERFACE_NAME_RE.fullmatch(name):
-        return f"Invalid interface name: '{name}'."
-
     cmd = f'/interface monitor-traffic interface="{ros_quoted(name)}" once'
     result = await execute_mikrotik_command(cmd, ctx, device=device)
 
-    if not result or "does not match any value" in result.lower() or "no such" in result.lower():
+    if "does not match any value" in result:
         return f"Interface '{name}' not found."
+    if not _MONITOR_OUTPUT.search(result):
+        return f"Failed to monitor interface '{name}': {result.strip() or 'no data returned'}"
 
     return f"INTERFACE TRAFFIC ({name}):\n\n{result}"
 
@@ -103,14 +107,14 @@ async def mikrotik_monitor_ethernet_interface(
     """Monitors the physical Ethernet port link status, negotiated speed, duplex mode, and capabilities."""
     await ctx.info(f"Monitoring physical Ethernet link status: name={name}")
 
-    if not _INTERFACE_NAME_RE.fullmatch(name):
-        return f"Invalid interface name: '{name}'."
-
     cmd = f'/interface ethernet monitor [find name="{ros_quoted(name)}"] once'
     result = await execute_mikrotik_command(cmd, ctx, device=device)
 
-    if not result or not result.strip() or "no such item" in result.lower() or "failure" in result.lower():
+    # A find that matches no Ethernet port prints nothing at all.
+    if not result.strip():
         return f"Ethernet interface '{name}' not found."
+    if not _MONITOR_OUTPUT.search(result):
+        return f"Failed to monitor Ethernet interface '{name}': {result.strip()}"
 
     return f"ETHERNET INTERFACE MONITOR ({name}):\n\n{result}"
 
@@ -123,11 +127,8 @@ async def mikrotik_enable_interface(ctx: Context, name: str, device: Optional[st
         name: exact interface name e.g. "ether1", "bridge", "pppoe-out1"
     """
     await ctx.info(f"Enabling interface: name={name}")
-    if await is_missing("/interface", f'name="{name}"', ctx, device, execute_mikrotik_command):
+    if await is_missing("/interface", f'name="{ros_quoted(name)}"', ctx, device, execute_mikrotik_command):
         return f"Interface '{name}' not found."
-
-    if not _INTERFACE_NAME_RE.fullmatch(name):
-        return f"Invalid interface name: '{name}'."
 
     cmd = f'/interface enable [find name="{ros_quoted(name)}"]'
     result = await execute_mikrotik_command(cmd, ctx, device=device)
@@ -153,11 +154,8 @@ async def mikrotik_disable_interface(ctx: Context, name: str, device: Optional[s
         name: exact interface name e.g. "ether1", "bridge", "pppoe-out1"
     """
     await ctx.info(f"Disabling interface: name={name}")
-    if await is_missing("/interface", f'name="{name}"', ctx, device, execute_mikrotik_command):
+    if await is_missing("/interface", f'name="{ros_quoted(name)}"', ctx, device, execute_mikrotik_command):
         return f"Interface '{name}' not found."
-
-    if not _INTERFACE_NAME_RE.fullmatch(name):
-        return f"Invalid interface name: '{name}'."
 
     cmd = f'/interface disable [find name="{ros_quoted(name)}"]'
     result = await execute_mikrotik_command(cmd, ctx, device=device)

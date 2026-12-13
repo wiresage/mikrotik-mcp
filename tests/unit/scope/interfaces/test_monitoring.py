@@ -9,8 +9,13 @@ def _run(coro):
 
 
 class InterfacesFake(FakeExecutor):
-    async def __call__(self, command, _ctx, device=None):
+    def __init__(self):
+        super().__init__()
+        self.widths = []
+
+    async def __call__(self, command, _ctx, device=None, terminal_width=None):
         await super().__call__(command, _ctx, device)
+        self.widths.append(terminal_width)
         if "monitor-traffic" in command:
             if "nonexistent" in command:
                 return "input does not match any value of interface"
@@ -41,11 +46,14 @@ def test_list_interfaces_plain_and_stats(ctx, monkeypatch):
     assert "INTERFACES:" in res_plain
     assert fake.commands[-1] == "/interface print"
     assert fake.devices[-1] == "r1"
+    assert fake.widths[-1] is None
 
     # With stats=True
     res_stats = _run(interfaces.mikrotik_list_interfaces(ctx, stats=True, type_filter="ether", running_only=True))
     assert "INTERFACES:" in res_stats
     assert fake.commands[-1] == '/interface print stats where type="ether" running=yes'
+    # at 80 columns RouterOS drops the counters that do not fit
+    assert fake.widths[-1] == interfaces._STATS_WIDTH
 
 
 def test_get_interface_found_and_missing(ctx, monkeypatch):
@@ -81,11 +89,9 @@ def test_monitor_interface_traffic(ctx, monkeypatch):
     res_missing = _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name="nonexistent"))
     assert "Interface 'nonexistent' not found." in res_missing
 
-    # Invalid name rejected before execution
-    cmd_count = len(fake.commands)
-    res_invalid = _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name="eth1; /system reboot"))
-    assert "Invalid interface name:" in res_invalid
-    assert len(fake.commands) == cmd_count  # No command was sent!
+    # A quote in the name stays part of the name
+    _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name='eth1" once; /system reboot; "'))
+    assert fake.commands[-1] == '/interface monitor-traffic interface="eth1\\" once; /system reboot; \\"" once'
 
 
 def test_monitor_ethernet_interface(ctx, monkeypatch):
@@ -106,8 +112,47 @@ def test_monitor_ethernet_interface(ctx, monkeypatch):
     res_missing = _run(interfaces.mikrotik_monitor_ethernet_interface(ctx, name="bridge-LAN"))
     assert "Ethernet interface 'bridge-LAN' not found." in res_missing
 
-    # Invalid name rejected before execution
-    cmd_count = len(fake.commands)
-    res_invalid = _run(interfaces.mikrotik_monitor_ethernet_interface(ctx, name="eth$name"))
-    assert "Invalid interface name:" in res_invalid
-    assert len(fake.commands) == cmd_count
+
+
+@pytest.mark.parametrize("name", ["ether1 - WAN", "Bridge LAN", "<pppoe-john@isp.example>", "vlan10 (guest)"])
+def test_names_routeros_allows_are_accepted(ctx, monkeypatch, name):
+    from mcp_mikrotik.scope.interfaces import generic as interfaces
+
+    fake = InterfacesFake()
+    monkeypatch.setattr(interfaces, "execute_mikrotik_command", fake, raising=True)
+
+    _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name=name))
+    assert fake.commands[-1] == f'/interface monitor-traffic interface="{name}" once'
+
+    _run(interfaces.mikrotik_monitor_ethernet_interface(ctx, name=name))
+    assert fake.commands[-1] == f'/interface ethernet monitor [find name="{name}"] once'
+
+    for tool, verb in ((interfaces.mikrotik_disable_interface, "disable"), (interfaces.mikrotik_enable_interface, "enable")):
+        out = _run(tool(ctx, name=name))
+        assert "successfully" in out
+        assert f'/interface {verb} [find name="{name}"]' in fake.commands
+
+
+@pytest.mark.parametrize("tool", ["mikrotik_enable_interface", "mikrotik_disable_interface"])
+def test_existence_check_quotes_the_name(ctx, monkeypatch, tool):
+    from mcp_mikrotik.scope.interfaces import generic as interfaces
+
+    fake = InterfacesFake()
+    monkeypatch.setattr(interfaces, "execute_mikrotik_command", fake, raising=True)
+
+    _run(getattr(interfaces, tool)(ctx, name='x" ; /system reboot ; "'))
+    assert fake.commands[0] == '/interface print count-only where name="x\\" ; /system reboot ; \\""'
+
+
+@pytest.mark.parametrize("tool", ["mikrotik_monitor_interface_traffic", "mikrotik_monitor_ethernet_interface"])
+def test_a_refusal_is_not_reported_as_data(ctx, monkeypatch, tool):
+    from mcp_mikrotik.scope.interfaces import generic as interfaces
+
+    async def refuse(command, _ctx, device=None):
+        return "not enough permissions (9)"
+
+    monkeypatch.setattr(interfaces, "execute_mikrotik_command", refuse, raising=True)
+
+    out = _run(getattr(interfaces, tool)(ctx, name="ether1"))
+    assert out.startswith("Failed to monitor")
+    assert "not enough permissions (9)" in out
