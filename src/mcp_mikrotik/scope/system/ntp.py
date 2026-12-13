@@ -122,6 +122,23 @@ async def mikrotik_get_ntp_client_settings(
     return "\n".join(out)
 
 
+async def _verify_settings_update(
+    print_cmd: str,
+    wanted: dict[str, str],
+    label: str,
+    ctx: Context,
+    device: Optional[str],
+) -> Optional[str]:
+    """Read back singleton settings after `set` to verify the router applied them."""
+    verify = await execute_mikrotik_command(print_cmd, ctx, device=device)
+    if not verify.strip():
+        return f"Failed to verify {label} update: router returned empty response."
+    for key, val in wanted.items():
+        if f"{key}:" in verify and f"{key}: {val}" not in verify:
+            return f"Failed to verify {label} update: '{key}' did not reflect '{val}'."
+    return None
+
+
 @mcp.tool(name="update_ntp_client", annotations=annotate(WRITE_IDEMPOTENT, "Update NTP Client"))
 async def mikrotik_update_ntp_client(
     ctx: Context,
@@ -134,14 +151,19 @@ async def mikrotik_update_ntp_client(
     await ctx.info("Updating NTP client settings")
 
     params = []
+    wanted = {}
     if enabled is not None:
-        params.append(f"enabled={'yes' if enabled else 'no'}")
+        val = "yes" if enabled else "no"
+        params.append(f"enabled={val}")
+        wanted["enabled"] = val
     if mode is not None:
         params.append(f"mode={mode}")
+        wanted["mode"] = mode
     if vrf is not None:
         if not _VRF_RE.fullmatch(vrf):
             return f"Invalid VRF name: '{vrf}'"
         params.append(f"vrf={vrf}")
+        wanted["vrf"] = vrf
 
     if not params:
         return "No NTP client settings provided to update."
@@ -150,6 +172,9 @@ async def mikrotik_update_ntp_client(
     result = await execute_mikrotik_command(cmd, ctx, device=device)
     if result.strip():
         return f"Error updating NTP client: {result.strip()}"
+
+    if err := await _verify_settings_update("/system ntp client print", wanted, "NTP client", ctx, device):
+        return err
 
     return "NTP client updated successfully."
 
@@ -251,18 +276,21 @@ async def mikrotik_update_ntp_server(
     await ctx.info("Updating local NTP server settings")
 
     params = []
-    if enabled is not None:
-        params.append(f"enabled={'yes' if enabled else 'no'}")
-    if broadcast is not None:
-        params.append(f"broadcast={'yes' if broadcast else 'no'}")
-    if multicast is not None:
-        params.append(f"multicast={'yes' if multicast else 'no'}")
-    if manycast is not None:
-        params.append(f"manycast={'yes' if manycast else 'no'}")
-    if use_local_clock is not None:
-        params.append(f"use-local-clock={'yes' if use_local_clock else 'no'}")
+    wanted = {}
+    for prop, flag in (
+        ("enabled", enabled),
+        ("broadcast", broadcast),
+        ("multicast", multicast),
+        ("manycast", manycast),
+        ("use-local-clock", use_local_clock),
+    ):
+        if flag is not None:
+            val = "yes" if flag else "no"
+            params.append(f"{prop}={val}")
+            wanted[prop] = val
     if local_clock_stratum is not None:
         params.append(f"local-clock-stratum={local_clock_stratum}")
+        wanted["local-clock-stratum"] = str(local_clock_stratum)
 
     if not params:
         return "No NTP server settings provided to update."
@@ -271,6 +299,9 @@ async def mikrotik_update_ntp_server(
     result = await execute_mikrotik_command(cmd, ctx, device=device)
     if result.strip():
         return f"Error updating NTP server: {result.strip()}"
+
+    if err := await _verify_settings_update("/system ntp server print", wanted, "NTP server settings", ctx, device):
+        return err
 
     return "NTP server settings updated successfully."
 
@@ -286,13 +317,17 @@ async def mikrotik_update_system_clock(
     await ctx.info("Updating system clock timezone settings")
 
     params = []
+    wanted = {}
     if time_zone_name is not None:
         if not _TZ_RE.fullmatch(time_zone_name):
             return f"Invalid timezone name: '{time_zone_name}'"
         params.append(f'time-zone-name="{ros_quoted(time_zone_name)}"')
+        wanted["time-zone-name"] = time_zone_name
 
     if time_zone_autodetect is not None:
-        params.append(f"time-zone-autodetect={'yes' if time_zone_autodetect else 'no'}")
+        val = "yes" if time_zone_autodetect else "no"
+        params.append(f"time-zone-autodetect={val}")
+        wanted["time-zone-autodetect"] = val
 
     if not params:
         return "No clock settings provided to update."
@@ -301,5 +336,8 @@ async def mikrotik_update_system_clock(
     result = await execute_mikrotik_command(cmd, ctx, device=device)
     if result.strip():
         return f"Error updating system clock: {result.strip()}"
+
+    if err := await _verify_settings_update("/system clock print", wanted, "system clock settings", ctx, device):
+        return err
 
     return "System clock settings updated successfully."
