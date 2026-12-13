@@ -15,6 +15,7 @@ import importlib
 import inspect
 import pkgutil
 import re
+from typing import Optional
 
 import pytest
 
@@ -40,6 +41,8 @@ FAILURE = re.compile(
 TARGETED = ("update_", "remove_", "enable_", "disable_", "move_", "disconnect_", "expand_")
 ID_PARAM = re.compile(r"(_id|^id)$")
 PREFERRED_OPTIONS = ("comment", "disabled")
+# Values that pass a tool's own validation: with the generic "test" the call stops before the router and proves nothing.
+VALID = {"vlan_ids": "10", "action": "accept", "passphrase": "test-passphrase"}
 
 
 class Router:
@@ -90,34 +93,45 @@ def _write_tools():
     return sorted(tools, key=lambda t: t.name)
 
 
-def _arguments(tool, id_value, with_option=False):
-    """Dummy values for the required parameters (an id for the ones that name an item), plus one optional one on request."""
-    params = [p for p in inspect.signature(tool.fn).parameters.values() if p.name != "ctx"]
-    kwargs = {}
-    for param in params:
-        if param.default is not inspect._empty:
-            continue
-        kwargs[param.name] = id_value if ID_PARAM.search(param.name) and param.annotation in (str, "str") else make_dummy_value(param)
-    if with_option:
-        optional = {p.name: p for p in params if p.default is not inspect._empty and p.name != "device"}
-        pick = next((optional[n] for n in PREFERRED_OPTIONS if n in optional), next(iter(optional.values()), None))
-        if pick is not None:
-            kwargs[pick.name] = True if pick.name == "disabled" else make_dummy_value(
-                inspect.Parameter(pick.name, pick.kind, annotation=str if pick.name == "comment" else pick.annotation)
-            )
+def _value(param, id_value):
+    if ID_PARAM.search(param.name) and param.annotation in (str, "str"):
+        return id_value
+    if param.name in VALID and param.annotation in (str, Optional[str]):
+        return VALID[param.name]
+    if param.name == "disabled":
+        return True
+    return make_dummy_value(inspect.Parameter(param.name, param.kind, annotation=str if param.name == "comment" else param.annotation))
+
+
+def _parameters(tool):
+    return [p for p in inspect.signature(tool.fn).parameters.values() if p.name not in ("ctx", "device")]
+
+
+def _arguments(tool, id_value, option=None):
+    """Dummy values for the required parameters (an id for the ones that name an item), plus one optional one when given."""
+    kwargs = {p.name: _value(p, id_value) for p in _parameters(tool) if p.default is inspect._empty}
+    if option is not None:
+        kwargs[option.name] = _value(option, id_value)
     return kwargs
 
 
-def _answer(tool, router, monkeypatch, ctx, id_value):
-    for module in _modules():
-        if hasattr(module, "execute_mikrotik_command"):
-            monkeypatch.setattr(module, "execute_mikrotik_command", router, raising=True)
-    kwargs = _arguments(tool, id_value)
-    text = asyncio.run(tool.fn(ctx, **kwargs))
-    if "no updates specified" in str(text).lower():  # an update tool needs a field to update
-        kwargs = _arguments(tool, id_value, with_option=True)
+def _answer(tool, router_type, monkeypatch, ctx, id_value):
+    """The tool's answer, and whether the call got as far as the router. A tool that stops before that (nothing to change, no
+    filter given) is called again with one optional parameter at a time, whatever words it used to say so."""
+    optional = sorted(
+        (p for p in _parameters(tool) if p.default is not inspect._empty),
+        key=lambda p: PREFERRED_OPTIONS.index(p.name) if p.name in PREFERRED_OPTIONS else len(PREFERRED_OPTIONS),
+    )
+    for option in (None, *optional):
+        router = router_type()
+        for module in _modules():
+            if hasattr(module, "execute_mikrotik_command"):
+                monkeypatch.setattr(module, "execute_mikrotik_command", router, raising=True)
+        kwargs = _arguments(tool, id_value, option)
         text = asyncio.run(tool.fn(ctx, **kwargs))
-    return text, kwargs
+        if router.commands and "no updates specified" not in str(text).lower():
+            return text, kwargs, True
+    return text, kwargs, False
 
 
 def _lies(text):
@@ -135,14 +149,19 @@ def test_the_tools_are_found():
 
 @pytest.mark.parametrize("tool", [t for t in _write_tools() if t.name.startswith(TARGETED)], ids=lambda t: t.name)
 def test_a_tool_that_changes_an_item_says_when_there_is_none(tool, ctx, monkeypatch):
+    reached = []
     for id_value in ("*FFFF", "7"):
-        text, kwargs = _answer(tool, EmptyRouter(), monkeypatch, ctx, id_value)
+        text, kwargs, got_there = _answer(tool, EmptyRouter, monkeypatch, ctx, id_value)
+        reached.append(got_there)
         assert isinstance(text, str)
         assert not _lies(text), f"{tool.name}({kwargs}) on a router with nothing on it answered: {text[:200]!r}"
+    # a tool may refuse a position like "7" before asking; it has to ask for one of the two
+    assert any(reached), f"{tool.name} never got to the router: add values that pass its validation to VALID"
 
 
 @pytest.mark.parametrize("tool", _write_tools(), ids=lambda t: t.name)
 def test_a_refusal_is_reported_whatever_it_says(tool, ctx, monkeypatch):
-    text, kwargs = _answer(tool, RefusingRouter(), monkeypatch, ctx, "*1")
+    text, kwargs, reached = _answer(tool, RefusingRouter, monkeypatch, ctx, "*1")
+    assert reached, f"{tool.name}({kwargs}) never got to the router ({text[:200]!r}): add values that pass its validation to VALID"
     assert isinstance(text, str)
     assert not _lies(text), f"{tool.name}({kwargs}) answered {text[:200]!r} although RouterOS refused the write"
