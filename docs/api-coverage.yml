@@ -167,13 +167,17 @@ menus:
   /interface:
     title: Interfaces (generic)
     section: Interfaces
-    notes: Generic listing and enable/disable. Type-specific creation lives in the dedicated menus.
+    notes: Generic listing, traffic monitoring and enable/disable. Type-specific creation lives in the dedicated menus.
     commands:
       print:
         status: implemented
         tools: [list_interfaces, get_interface]
-        params: [name, type, running, disabled]
+        params: [name, type, running, disabled, stats]
         accepted_gaps: [l2mtu, mtu]
+      monitor-traffic:
+        status: implemented
+        tools: [monitor_interface_traffic]
+        params: [interface]
       enable:
         status: implemented
         tools: [enable_interface]
@@ -186,12 +190,16 @@ menus:
   /interface/ethernet:
     title: Ethernet
     section: Interfaces
-    notes: Not implemented. Link speed, duplex, MTU, flow control and SFP settings are not exposed.
+    notes: Link status, speed and duplex can be read; link settings, MTU, flow control and SFP settings are not exposed.
     commands:
       print:
         status: planned
       set:
         status: planned
+      monitor:
+        status: implemented
+        tools: [monitor_ethernet_interface]
+        params: [numbers]
 
   /interface/list:
     title: Interface lists
@@ -2783,12 +2791,6 @@ server_tools:
     kind: command
     note: Monitors real-time wireless interface status.
 
-  monitor_ethernet_interface:
-    kind: command
-    note: Monitors /interface traffic and ethernet status.
-  monitor_interface_traffic:
-    kind: command
-    note: Monitors /interface traffic and ethernet status.
 excluded:
   - menu: /container
     reason: Container management is out of scope.
