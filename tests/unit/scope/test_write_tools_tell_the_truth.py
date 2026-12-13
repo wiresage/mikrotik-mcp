@@ -15,7 +15,7 @@ import importlib
 import inspect
 import pkgutil
 import re
-from typing import Optional
+from typing import List, Optional
 
 import pytest
 
@@ -42,7 +42,7 @@ TARGETED = ("update_", "remove_", "enable_", "disable_", "move_", "disconnect_",
 ID_PARAM = re.compile(r"(_id|^id)$")
 PREFERRED_OPTIONS = ("comment", "disabled")
 # Values that pass a tool's own validation: with the generic "test" the call stops before the router and proves nothing.
-VALID = {"vlan_ids": "10", "action": "accept", "passphrase": "test-passphrase"}
+VALID = {"vlan_ids": "10", "action": "accept", "passphrase": "test-passphrase", "domain_names": ["router.example.com"]}
 
 
 class Router:
@@ -96,7 +96,7 @@ def _write_tools():
 def _value(param, id_value):
     if ID_PARAM.search(param.name) and param.annotation in (str, "str"):
         return id_value
-    if param.name in VALID and param.annotation in (str, Optional[str]):
+    if param.name in VALID and param.annotation in (str, Optional[str], List[str]):
         return VALID[param.name]
     if param.name == "disabled":
         return True
