@@ -276,11 +276,12 @@ async def mikrotik_list_wireguard_peers(
     """Lists WireGuard peers on the MikroTik device."""
     await ctx.info("Listing WireGuard peers")
 
-    cmd = "/interface wireguard peers print"
+    # detail: the table form drops columns, allowed-address among them, when they do not fit
+    cmd = "/interface wireguard peers print detail"
 
     filters = []
     if interface_filter:
-        filters.append(f'interface="{interface_filter}"')
+        filters.append(f'interface="{ros_quoted(interface_filter)}"')
     if disabled_only:
         filters.append("disabled=yes")
 
@@ -289,7 +290,8 @@ async def mikrotik_list_wireguard_peers(
 
     result = await execute_mikrotik_command(cmd, ctx, device=device)
 
-    if not result or result.strip() == "" or result.strip() == "no such item":
+    # print detail shows the Flags legend even when nothing matches
+    if "public-key=" not in result:
         return "No WireGuard peers found."
 
     return f"WIREGUARD PEERS:\n\n{result}"
