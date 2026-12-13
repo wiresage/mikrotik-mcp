@@ -8,6 +8,8 @@ covered the moment it exists):
   nothing but the Flags legend. A tool that changes an item by name or id must say that it found nothing.
 * REFUSING: everything the tool looks at is there, but RouterOS refuses the write with a text that says neither "failure:" nor
   "error" ("input does not match any value of interface", "invalid value for argument vlan-id", ...). A tool must report it.
+
+The router's words are taken out of an answer before it is judged: "imported successfully: invalid value ..." is a lie too.
 """
 
 import asyncio
@@ -33,7 +35,7 @@ NOT_APPLICABLE = {
     "export_user_config", "remove_file", "clear_logs", "flush_dns_cache", "flush_route_cache", "monitor_logs",
 }
 
-SUCCESS = re.compile(r"(?i)\b(successfully|created|added|updated|removed|deleted|enabled|disabled|moved|applied|expanded|cleared|flushed|imported|committed)\b")
+SUCCESS = re.compile(r"(?i)\b(successfully|created|added|updated|removed|deleted|enabled|disabled|moved|applied|expanded|cleared|flushed|imported|committed|signed|exported|issued)\b")
 FAILURE = re.compile(
     r"(?i)(fail|error|not found|no such|cannot|can't|unable|invalid|refus|denied|unknown|does not exist|expected|missing|"
     r"nothing to|no updates|not supported|could not|already|no entries|is not|not available|not applicable)"
@@ -43,6 +45,11 @@ ID_PARAM = re.compile(r"(_id|^id)$")
 PREFERRED_OPTIONS = ("comment", "disabled")
 # Values that pass a tool's own validation: with the generic "test" the call stops before the router and proves nothing.
 VALID = {"vlan_ids": "10", "action": "accept", "passphrase": "test-passphrase", "domain_names": ["router.example.com"]}
+
+
+# What the two routers answer. Neither says that anything worked, so a tool that only repeats it is not caught by it.
+REFUSAL = "invalid value for argument name"
+NO_SUCH_ITEM = "no such item"
 
 
 class Router:
@@ -61,7 +68,7 @@ class EmptyRouter(Router):
         if low.startswith(":put [:pick") or (low.startswith(":put [/") and " find" in low):
             return ""  # no item at that position, nothing found
         if re.search(r"\b(set|remove|enable|disable|move|unset)\s+(\*[0-9a-f]+|\d+)\b", low):
-            return "no such item (4) (/ip/route/set; line 1)\n"  # an id and a position both end here (checked on 7.24 and 7.25)
+            return f"{NO_SUCH_ITEM} (4) (/ip/route/set; line 1)\n"  # an id and a position both end here (checked on 7.24, 7.25)
         if "print" in low or low.startswith(":put"):
             return "Flags: X - DISABLED, I - INVALID\n" if "detail" in low else ""
         return ""  # a write through [find ...] that matches nothing
@@ -75,7 +82,7 @@ class RefusingRouter(Router):
             return "*1"
         if "print" in low or (low.startswith(":put") and "find" in low):
             return "Flags: X - DISABLED\n 0    name=x chain=input interface=ether1 address=10.0.0.1/24 comment=x\n"
-        return "invalid value for argument name\n"
+        return f"{REFUSAL}\n"
 
 
 def _modules():
@@ -136,9 +143,17 @@ def _answer(tool, router_type, monkeypatch, ctx, id_value):
 
 def _lies(text):
     """The answer claims success and says nothing that points the other way. The Flags legend RouterOS prints even when nothing
-    matches ("I - INVALID") is part of a listing, not of the verdict."""
+    matches ("I - INVALID") is part of a listing, not of the verdict, and what the router said is not the tool's own word."""
     verdict = " ".join(line for line in text.splitlines() if not line.startswith("Flags:"))
+    verdict = re.sub(f"(?i){re.escape(REFUSAL)}|{re.escape(NO_SUCH_ITEM)}", "", verdict)
     return bool(SUCCESS.search(verdict)) and not FAILURE.search(verdict)
+
+
+def test_repeating_the_router_does_not_excuse_a_claim_of_success():
+    assert _lies(f"Certificate imported successfully from 'x':\n\n{REFUSAL}")
+    assert _lies(f"Rule 7 removed successfully: {NO_SUCH_ITEM} (4)")
+    assert not _lies(f"Failed to import 'x': {REFUSAL}")
+    assert not _lies(f"{REFUSAL}\n")
 
 
 def test_the_tools_are_found():
