@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 181/348 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 183/350 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -19,10 +19,11 @@ it does not prove runtime correctness on every RouterOS version.
 ## Interfaces
 
 - [x] **Interfaces (generic)** (`/interface`)
-  - Generic listing and enable/disable. Type-specific creation lives in the dedicated menus.
+  - Generic listing, traffic monitoring and enable/disable. Type-specific creation lives in the dedicated menus.
   - [x] `print` — `list_interfaces`, `get_interface`
   - [x] `enable` — `enable_interface`
   - [x] `disable` — `disable_interface`
+  - [x] `monitor-traffic` — `monitor_interface_traffic`
 - [x] **VLAN** (`/interface/vlan`)
   - [x] `add` — `create_vlan_interface`
   - [x] `print` — `list_vlan_interfaces`, `get_vlan_interface`
@@ -80,9 +81,10 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `print` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Ethernet** (`/interface/ethernet`)
-  - Not implemented. Link speed, duplex, MTU, flow control and SFP settings are not exposed.
+  - Link status, speed and duplex can be read; link settings, MTU, flow control and SFP settings are not exposed.
   - [ ] `print` — not implemented
   - [ ] `set` — not implemented
+  - [x] `monitor` — `monitor_ethernet_interface`
 - [ ] **PoE** (`/interface/ethernet/poe`)
   - Read-only monitoring is exposed; PoE-out settings and power-cycle are not implemented.
   - [x] `print` — `list_poe`, `get_poe_settings`
@@ -623,8 +625,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `monitor_ethernet_interface` — command — Monitors /interface traffic and ethernet status.
-- [x] `monitor_interface_traffic` — command — Monitors /interface traffic and ethernet status.
 
 ## Excluded / out of scope
 
