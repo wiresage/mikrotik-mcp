@@ -201,27 +201,34 @@ async def mikrotik_update_neighbor_discovery_settings(
     await ctx.info("Updating neighbor discovery settings")
 
     params = []
+    wanted = {}
 
     if discover_interface_list is not None:
         if not _NAME_RE.fullmatch(discover_interface_list) and discover_interface_list not in ("all", "none"):
             return f"Invalid interface list name: '{discover_interface_list}'"
         params.append(f"discover-interface-list={discover_interface_list}")
+        wanted["discover-interface-list"] = discover_interface_list
 
     if protocol is not None:
         if not _PROTOCOLS_RE.fullmatch(protocol):
             return f"Invalid protocol specification: '{protocol}'"
         params.append(f"protocol={protocol}")
+        wanted["protocol"] = protocol
 
     if mode is not None:
         params.append(f"mode={mode}")
+        wanted["mode"] = mode
 
     if discover_interval is not None:
         if not _INTERVAL_RE.fullmatch(discover_interval):
             return f"Invalid discover interval format: '{discover_interval}' (e.g. '30s', '1m')"
         params.append(f"discover-interval={discover_interval}")
+        wanted["discover-interval"] = discover_interval
 
     if lldp_med is not None:
-        params.append(f"lldp-med={'yes' if lldp_med else 'no'}")
+        val = "yes" if lldp_med else "no"
+        params.append(f"lldp-med={val}")
+        wanted["lldp-med"] = val
 
     if not params:
         return "No discovery settings provided to update."
@@ -230,5 +237,12 @@ async def mikrotik_update_neighbor_discovery_settings(
     result = await execute_mikrotik_command(cmd, ctx, device=device)
     if result.strip():
         return f"Error updating neighbor discovery settings: {result.strip()}"
+
+    verify = await execute_mikrotik_command("/ip neighbor discovery-settings print", ctx, device=device)
+    if not verify.strip():
+        return "Failed to verify neighbor discovery settings update: router returned empty response."
+    for key, val in wanted.items():
+        if f"{key}: {val}" not in verify:
+            return f"Failed to verify neighbor discovery settings update: '{key}' did not reflect '{val}'."
 
     return "Neighbor discovery settings updated successfully."
