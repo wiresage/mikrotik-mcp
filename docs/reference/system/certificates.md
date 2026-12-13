@@ -1,129 +1,89 @@
 # Certificates
 
-Tools for managing SSL/TLS certificates, CA authority templates, CRL, and ACME (Let's Encrypt) automation on RouterOS (`/certificate`).
+Tools for the certificates a router holds (`/certificate`), its revocation lists (`/certificate crl`) and the global
+certificate settings (`/certificate settings`). Names are matched exactly and may contain spaces.
 
-## Inspection & Expiry Monitoring
+A certificate is made in two steps: `create_certificate` makes a template, `sign_certificate` turns it into a
+certificate. `request_acme_certificate` and `import_certificate` bring one in from outside.
 
-### `list_certificates`
-Lists certificates with status flags, common names, key usage, fingerprints, and validity dates.
+## `check_certificate_expiry`
 
-- Parameters:
-  - `name_filter` (optional): Filter certificates by name substring
-  - `expired_only` (optional): Show only expired certificates (`expired=yes`)
-  - `trusted_only` (optional): Show only trusted certificates (`trusted=yes`)
-  - `ca_only` (optional): Show only Certificate Authorities (`authority=yes`)
-  - `device` (optional): Target device
+Reports what needs attention: expired certificates, those expiring within `days` (default 30), and those whose ACME
+renewal fails. The rest are listed as valid, or as not signed (templates). The router decides what is expired.
 
-### `get_certificate`
-Retrieves full details for a specific certificate including SAN, SHA-256 fingerprint, serial number, and remaining validity.
+```
+check_certificate_expiry()
+check_certificate_expiry(days=14)
+```
 
-- Parameters:
-  - `name`: Certificate name
-  - `device` (optional): Target device
+## `list_certificates` and `get_certificate`
 
-### `check_certificate_expiry`
-Scans all certificates on the router and provides an immediate status report highlighting expired certificates or certificates nearing expiration.
+```
+list_certificates(expired_only=True)
+list_certificates(ca_only=True, name_filter="vpn")     # name_filter is a RouterOS regular expression
+get_certificate(name="web server")
+```
 
-- Parameters:
-  - `device` (optional): Target device
+## `create_certificate` and `sign_certificate`
 
----
+- `key_usage` is a comma-separated list. A CA needs `"key-cert-sign,crl-sign"`; a server certificate `"tls-server"`.
+- `subject_alt_name` looks like `"DNS:router.lan,IP:192.168.88.1"`.
+- `sign_certificate` signs with the CA named in `ca`, or self-signs without it.
 
-## Certificate Lifecycle & CA Management
+```
+create_certificate(name="lan-ca", common_name="lan-ca", key_usage="key-cert-sign,crl-sign", days_valid=3650)
+sign_certificate(name="lan-ca")
+create_certificate(name="web", common_name="router.lan", key_usage="tls-server", subject_alt_name="DNS:router.lan")
+sign_certificate(name="web", ca="lan-ca")
+```
 
-### `create_certificate`
-Creates a new certificate template on the router (RSA or EC).
+## `request_acme_certificate`
 
-- Parameters:
-  - `name`: Certificate name
-  - `common_name`: Common Name (CN)
-  - `key_size` (optional): RSA key size (`1024`, `2048`, `4096`, default: `2048`)
-  - `days_valid` (optional): Validity duration in days (default: `365`)
-  - `key_usage` (optional): Comma-separated key usages (e.g. `"digital-signature,key-encipherment"`)
-  - `subject_alt_name` (optional): Subject Alternative Names (e.g. `"DNS:vpn.example.com,IP:10.0.0.1"`)
-  - `trusted` (optional): Set trusted flag (default: `False`)
-  - `device` (optional): Target device
+Requests a certificate from Let's Encrypt, or from the ACME server in `directory_url`, and follows the request for up
+to half a minute. It reports success only when the router holds the signed certificate; otherwise it says what failed,
+or that the request is still running.
 
-### `sign_certificate`
-Signs a certificate template, making it active for use by services (self-signed or signed by a specified CA).
+- The router must be reachable from the internet on port 80 for every name in `domain_names`.
+- The router accepts the ACME server's terms of service, and the names become public in certificate transparency logs.
 
-- Parameters:
-  - `name`: Certificate name to sign
-  - `ca` (optional): Name of the signing CA certificate (omitted for self-signed)
-  - `device` (optional): Target device
+```
+request_acme_certificate(domain_names=["vpn.example.com"])
+request_acme_certificate(domain_names=["vpn.example.com"], name="vpn",
+                         directory_url="https://acme-staging-v02.api.letsencrypt.org/directory")
+```
 
-### `update_certificate`
-Updates properties such as trusted status or name on an existing certificate.
+## `import_certificate` and `export_certificate`
 
-- Parameters:
-  - `name`: Certificate name
-  - `trusted` (optional): Set trusted state (`True`/`False`)
-  - `new_name` (optional): Rename certificate
-  - `device` (optional): Target device
+Both work with files on the router; `upload_file` and `download_file` move them.
 
-### `remove_certificate`
-Deletes a certificate and its private key from the router.
+- `import_certificate` reports how many certificates and keys the router took in. A wrong passphrase, a duplicate or an
+  unrelated file is reported as a failure. Imported certificates are trusted, and RouterOS deletes the imported file.
+- `export_certificate` writes `<file_name>.crt` (and `.key`), or `<file_name>.p12` with `type="pkcs12"`. The private key
+  is included only with `export_passphrase` (at least 8 characters).
 
-- Parameters:
-  - `name`: Certificate name to delete
-  - `device` (optional): Target device
+```
+import_certificate(file_name="server.p12", passphrase="...")
+export_certificate(name="lan-ca", file_name="lan-ca")                                  # certificate only
+export_certificate(name="web", file_name="web", export_passphrase="...", type="pkcs12")  # with the private key
+```
 
----
+## `update_certificate` and `remove_certificate`
 
-## ACME / Let's Encrypt Automation
+`update_certificate` renames a certificate or sets whether it is trusted. `remove_certificate` deletes it together with
+its private key.
 
-### `request_acme_certificate`
-Requests and provisions an automated Let's Encrypt certificate for a public domain using RouterOS v7 native ACME (`/certificate add-acme`).
+```
+update_certificate(name="web", new_name="web-old", trusted=False)
+remove_certificate(name="web-old")
+```
 
-- Parameters:
-  - `domain`: Fully-qualified domain name (FQDN)
-  - `email` (optional): Contact email address for ACME account
-  - `device` (optional): Target device
+## `list_crl`, `get_certificate_settings` and `update_certificate_settings`
 
----
+- `crl_use`, `crl_download`, `crl_store` (`"ram"` or `"system"`) control revocation lists.
+- `builtin_trust_store` says which router services trust the built-in certificate authorities: `"default"`, `"all"` or
+  a list such as `"fetch,dns"`.
 
-## Import & Export
-
-### `import_certificate`
-Imports a certificate or private key from an existing file on router storage.
-
-- Parameters:
-  - `file_name`: File name on router storage
-  - `passphrase` (optional): Decryption passphrase for PKCS#12 or encrypted keys (redacted from logs)
-  - `device` (optional): Target device
-
-### `export_certificate`
-Exports a certificate and its private key to router storage.
-
-- Parameters:
-  - `name`: Certificate name
-  - `file_name`: Target file name
-  - `export_passphrase` (optional): Passphrase to protect exported file (redacted from logs)
-  - `type` (optional): Export format (`"pem"` or `"pkcs12"`, default: `"pem"`)
-  - `device` (optional): Target device
-
----
-
-## CRL & Global Settings
-
-### `list_crl`
-Lists Certificate Revocation Lists (CRL) and their update status.
-
-- Parameters:
-  - `device` (optional): Target device
-
-### `get_certificate_settings`
-Inspects global certificate settings (trust store, CRL download/verification).
-
-- Parameters:
-  - `device` (optional): Target device
-
-### `update_certificate_settings`
-Updates global certificate settings for automatic CRL verification and trust stores.
-
-- Parameters:
-  - `crl_download` (optional): Enable or disable automatic CRL download
-  - `crl_use` (optional): Enable or disable CRL checking
-  - `crl_store` (optional): Storage location for CRL (`"ram"` or `"system"`)
-  - `builtin_trust_store` (optional): Builtin trust store name
-  - `device` (optional): Target device
+```
+get_certificate_settings()
+update_certificate_settings(crl_use=True, crl_download=True)
+```

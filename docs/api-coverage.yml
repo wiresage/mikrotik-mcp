@@ -142,6 +142,8 @@ sections:
       - /system/script
       - /system/backup
       - /certificate
+      - /certificate/settings
+      - /certificate/crl
       - /system/identity
       - /system/logging
       - /system/ntp
@@ -2029,18 +2031,64 @@ menus:
   /certificate:
     title: Certificates
     section: System
-    notes: Not implemented.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_certificate]
+        params: [name, common-name, key-size, days-valid, key-usage, subject-alt-name, trusted]
+        accepted_gaps: [copy-from, country, state, locality, organization, unit, digest-algorithm, trust-store]
+      add-acme:
+        status: implemented
+        tools: [request_acme_certificate]
+        params: [domain-names, name, directory-url]
+        accepted_gaps: [eab-kid, eab-key-b64]
       print:
-        status: planned
+        status: implemented
+        tools: [list_certificates, get_certificate, check_certificate_expiry]
+        params: [name, expired, trusted, authority]
       set:
-        status: planned
+        status: implemented
+        tools: [update_certificate]
+        params: [numbers, name, trusted]
+        accepted_gaps: [common-name, subject-alt-name, country, state, locality, organization, unit, days-valid, digest-algorithm, key-size, key-usage, trust-store]
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_certificate]
+        params: [numbers]
       sign:
-        status: planned
+        status: implemented
+        tools: [sign_certificate]
+        params: [number, ca]
+        accepted_gaps: [ca-crl-host, ca-on-smart-card, name]
+      import:
+        status: implemented
+        tools: [import_certificate]
+        params: [file-name, passphrase]
+        accepted_gaps: [name, no-key-export, trust-store, trusted]
+      export-certificate:
+        status: implemented
+        tools: [export_certificate]
+        params: [numbers, file-name, type, export-passphrase]
+
+  /certificate/settings:
+    title: Certificate settings
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [get_certificate_settings]
+      set:
+        status: implemented
+        tools: [update_certificate_settings]
+        params: [crl-download, crl-use, crl-store, builtin-trust-store]
+
+  /certificate/crl:
+    title: Certificate revocation lists
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [list_crl]
 
   /system/identity:
     title: System identity
@@ -2810,46 +2858,6 @@ server_tools:
   monitor_wireless_interface:
     kind: command
     note: Monitors real-time wireless interface status.
-
-  check_certificate_expiry:
-    kind: command
-    note: Manages /certificate entries.
-  create_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  export_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  get_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  get_certificate_settings:
-    kind: command
-    note: Manages /certificate entries.
-  import_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  list_certificates:
-    kind: command
-    note: Manages /certificate entries.
-  list_crl:
-    kind: command
-    note: Manages /certificate entries.
-  remove_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  request_acme_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  sign_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  update_certificate:
-    kind: command
-    note: Manages /certificate entries.
-  update_certificate_settings:
-    kind: command
-    note: Manages /certificate entries.
 excluded:
   - menu: /container
     reason: Container management is out of scope.
