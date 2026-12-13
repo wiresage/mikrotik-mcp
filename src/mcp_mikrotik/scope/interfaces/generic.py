@@ -87,13 +87,14 @@ async def mikrotik_monitor_interface_traffic(
     """Takes a single snapshot of real-time traffic statistics (bps, pps, drops, errors) on an interface."""
     await ctx.info(f"Measuring traffic snapshot on interface: name={name}")
 
-    cmd = f'/interface monitor-traffic interface="{ros_quoted(name)}" once'
+    # interface="..." also takes a unique prefix of a name and would answer for another interface.
+    cmd = f'/interface monitor-traffic [find name="{ros_quoted(name)}"] once'
     result = await execute_mikrotik_command(cmd, ctx, device=device)
 
-    if "does not match any value" in result:
+    if not result.strip():
         return f"Interface '{name}' not found."
     if not _MONITOR_OUTPUT.search(result):
-        return f"Failed to monitor interface '{name}': {result.strip() or 'no data returned'}"
+        return f"Failed to monitor interface '{name}': {result.strip()}"
 
     return f"INTERFACE TRAFFIC ({name}):\n\n{result}"
 

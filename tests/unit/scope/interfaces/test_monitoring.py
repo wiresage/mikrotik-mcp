@@ -18,7 +18,7 @@ class InterfacesFake(FakeExecutor):
         self.widths.append(terminal_width)
         if "monitor-traffic" in command:
             if "nonexistent" in command:
-                return "input does not match any value of interface"
+                return ""
             return "name: eth1\nrx-bits-per-second: 0bps\ntx-bits-per-second: 1000bps"
         if "ethernet monitor" in command:
             if "nonexistent" in command or "bridge" in command:
@@ -82,7 +82,8 @@ def test_monitor_interface_traffic(ctx, monkeypatch):
     res = _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name="eth1", device="core"))
     assert "INTERFACE TRAFFIC (eth1):" in res
     assert "rx-bits-per-second: 0bps" in res
-    assert fake.commands[-1] == '/interface monitor-traffic interface="eth1" once'
+    # an exact find: interface="eth" would answer for eth1
+    assert fake.commands[-1] == '/interface monitor-traffic [find name="eth1"] once'
     assert fake.devices[-1] == "core"
 
     # Missing interface
@@ -91,7 +92,7 @@ def test_monitor_interface_traffic(ctx, monkeypatch):
 
     # A quote in the name stays part of the name
     _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name='eth1" once; /system reboot; "'))
-    assert fake.commands[-1] == '/interface monitor-traffic interface="eth1\\" once; /system reboot; \\"" once'
+    assert fake.commands[-1] == '/interface monitor-traffic [find name="eth1\\" once; /system reboot; \\""] once'
 
 
 def test_monitor_ethernet_interface(ctx, monkeypatch):
@@ -122,7 +123,7 @@ def test_names_routeros_allows_are_accepted(ctx, monkeypatch, name):
     monkeypatch.setattr(interfaces, "execute_mikrotik_command", fake, raising=True)
 
     _run(interfaces.mikrotik_monitor_interface_traffic(ctx, name=name))
-    assert fake.commands[-1] == f'/interface monitor-traffic interface="{name}" once'
+    assert fake.commands[-1] == f'/interface monitor-traffic [find name="{name}"] once'
 
     _run(interfaces.mikrotik_monitor_ethernet_interface(ctx, name=name))
     assert fake.commands[-1] == f'/interface ethernet monitor [find name="{name}"] once'
