@@ -128,9 +128,10 @@ def test_ntp_client_settings_and_update(ctx, monkeypatch):
     # Update client
     upd = _run(ntp.mikrotik_update_ntp_client(ctx, enabled=True, mode="unicast", vrf="main"))
     assert "NTP client updated successfully." in upd
-    assert "enabled=yes" in executor.commands[-1]
-    assert "mode=unicast" in executor.commands[-1]
-    assert "vrf=main" in executor.commands[-1]
+    set_cmd = [c for c in executor.commands if "/system ntp client set" in c][-1]
+    assert "enabled=yes" in set_cmd
+    assert "mode=unicast" in set_cmd
+    assert "vrf=main" in set_cmd
 
     # Error handling
     err_vrf = _run(ntp.mikrotik_update_ntp_client(ctx, vrf="bad;vrf"))
@@ -182,6 +183,7 @@ def test_ntp_server_and_system_clock(ctx, monkeypatch):
     executor = FakeExecutor({
         "/system ntp server print": MOCK_NTP_SERVER_DAEMON,
         "/system ntp server set": "",
+        "/system clock print": MOCK_CLOCK,
         "/system clock set": "",
     })
     monkeypatch.setattr(ntp, "execute_mikrotik_command", executor)
@@ -194,15 +196,17 @@ def test_ntp_server_and_system_clock(ctx, monkeypatch):
     # Update NTP server daemon
     upd_server = _run(ntp.mikrotik_update_ntp_server(ctx, enabled=True, broadcast=True, manycast=True, local_clock_stratum=5))
     assert "NTP server settings updated successfully." in upd_server
-    assert "enabled=yes" in executor.commands[-1]
-    assert "broadcast=yes" in executor.commands[-1]
-    assert "local-clock-stratum=5" in executor.commands[-1]
+    srv_cmd = [c for c in executor.commands if "/system ntp server set" in c][-1]
+    assert "enabled=yes" in srv_cmd
+    assert "broadcast=yes" in srv_cmd
+    assert "local-clock-stratum=5" in srv_cmd
 
     # Update system clock
     upd_clock = _run(ntp.mikrotik_update_system_clock(ctx, time_zone_name="Europe/Zagreb", time_zone_autodetect=False))
     assert "System clock settings updated successfully." in upd_clock
-    assert 'time-zone-name="Europe/Zagreb"' in executor.commands[-1]
-    assert "time-zone-autodetect=no" in executor.commands[-1]
+    clk_cmd = [c for c in executor.commands if "/system clock set" in c][-1]
+    assert 'time-zone-name="Europe/Zagreb"' in clk_cmd
+    assert "time-zone-autodetect=no" in clk_cmd
 
     # Invalid timezone
     err_tz = _run(ntp.mikrotik_update_system_clock(ctx, time_zone_name="bad;zone!"))
