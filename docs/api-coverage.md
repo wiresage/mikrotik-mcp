@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 187/353 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 151 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 198/359 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 146 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -533,13 +533,20 @@ it does not prove runtime correctness on every RouterOS version.
   - The manual documents save and load as separate command pages.
   - [x] `save` — `create_backup`
   - [x] `load` — `restore_backup`
-- [ ] **Certificates** (`/certificate`)
-  - Not implemented.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
-  - [ ] `sign` — not implemented
+- [x] **Certificates** (`/certificate`)
+  - [x] `add` — `create_certificate`
+  - [x] `print` — `list_certificates`, `get_certificate`, `check_certificate_expiry`
+  - [x] `set` — `update_certificate`
+  - [x] `remove` — `remove_certificate`
+  - [x] `import` — `import_certificate`
+  - [x] `sign` — `sign_certificate`
+  - [x] `add-acme` — `request_acme_certificate`
+  - [x] `export-certificate` — `export_certificate`
+- [x] **Certificate settings** (`/certificate/settings`)
+  - [x] `print` — `get_certificate_settings`
+  - [x] `set` — `update_certificate_settings`
+- [x] **Certificate revocation lists** (`/certificate/crl`)
+  - [x] `print` — `list_crl`
 - [ ] **System identity** (`/system/identity`)
   - Not implemented.
   - [ ] `print` — not implemented
@@ -629,19 +636,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `check_certificate_expiry` — command — Manages /certificate entries.
-- [x] `create_certificate` — command — Manages /certificate entries.
-- [x] `export_certificate` — command — Manages /certificate entries.
-- [x] `get_certificate` — command — Manages /certificate entries.
-- [x] `get_certificate_settings` — command — Manages /certificate entries.
-- [x] `import_certificate` — command — Manages /certificate entries.
-- [x] `list_certificates` — command — Manages /certificate entries.
-- [x] `list_crl` — command — Manages /certificate entries.
-- [x] `remove_certificate` — command — Manages /certificate entries.
-- [x] `request_acme_certificate` — command — Manages /certificate entries.
-- [x] `sign_certificate` — command — Manages /certificate entries.
-- [x] `update_certificate` — command — Manages /certificate entries.
-- [x] `update_certificate_settings` — command — Manages /certificate entries.
 
 ## Excluded / out of scope
 

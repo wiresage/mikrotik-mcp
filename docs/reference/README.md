@@ -69,6 +69,7 @@ area with a single module the `README.md` is the page itself. See
 - **[System](system/info.md)** - System Resource, Health, Clock, Packages
 - **[Scheduler](system/scheduler.md)** - Scheduled Tasks and Scripts
 - **[Backup](system/backup.md)** - Backup and Export Management
+- **[Certificates](system/certificates.md)** - Certificates, ACME and CRL
 
 ### [Users](users/README.md)
 
@@ -77,4 +78,3 @@ area with a single module the `README.md` is the page itself. See
 ### [VPN](vpn/README.md)
 
 - **[IPsec](vpn/README.md)** - IPsec VPN Status
-- [Certificates](system/certificates.md)
