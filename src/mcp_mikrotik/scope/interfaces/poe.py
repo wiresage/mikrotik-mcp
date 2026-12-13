@@ -1,7 +1,15 @@
 from typing import Optional
 from ...connector import execute_mikrotik_command
 from mcp.server.mcpserver import Context
+from .._shared.quoting import ros_quoted
 from ...app import mcp, READ, annotate
+
+_NO_POE = "PoE is not supported on this device: RouterOS has no PoE menu on it."
+
+
+def _no_poe_menu(result: str) -> bool:
+    """A device without PoE-out has no `poe` menu; RouterOS answers with a parse error, not data."""
+    return result.lstrip().startswith("bad command name poe")
 
 
 @mcp.tool(name="get_poe_monitor", annotations=annotate(READ, "PoE Monitor"))
@@ -21,6 +29,9 @@ async def mikrotik_get_poe_monitor(ctx: Context, interfaces: str, device: Option
     # command never returns (it would hang the SSH session).
     cmd = f"/interface ethernet poe monitor {interfaces} once"
     result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if _no_poe_menu(result):
+        return _NO_POE
 
     if not result or not result.strip():
         return (
@@ -45,9 +56,12 @@ async def mikrotik_list_poe(ctx: Context, interface_filter: Optional[str] = None
 
     cmd = "/interface ethernet poe print"
     if interface_filter:
-        cmd += f' where name~"{interface_filter}"'
+        cmd += f' where name~"{ros_quoted(interface_filter)}"'
 
     result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if _no_poe_menu(result):
+        return _NO_POE
 
     if not result or not result.strip():
         return (
@@ -70,8 +84,11 @@ async def mikrotik_get_poe_settings(ctx: Context, name: str, device: Optional[st
     """
     await ctx.info(f"Getting PoE settings for: {name}")
 
-    cmd = f'/interface ethernet poe print detail where name="{name}"'
+    cmd = f'/interface ethernet poe print detail where name="{ros_quoted(name)}"'
     result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if _no_poe_menu(result):
+        return _NO_POE
 
     if not result or not result.strip():
         return f"No PoE settings found for interface '{name}'."
