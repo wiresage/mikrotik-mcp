@@ -143,11 +143,14 @@ def test_neighbor_discovery_settings(ctx, monkeypatch):
         lldp_med=True,
     ))
     assert "Neighbor discovery settings updated successfully." in upd
-    assert "discover-interface-list=LAN" in executor.commands[-1]
-    assert "protocol=cdp,lldp,mndp" in executor.commands[-1]
-    assert "mode=tx-and-rx" in executor.commands[-1]
-    assert "discover-interval=30s" in executor.commands[-1]
-    assert "lldp-med=yes" in executor.commands[-1]
+    set_cmds = [c for c in executor.commands if "/ip neighbor discovery-settings set" in c]
+    assert set_cmds
+    last_cmd = set_cmds[-1]
+    assert "discover-interface-list=LAN" in last_cmd
+    assert "protocol=cdp,lldp,mndp" in last_cmd
+    assert "mode=tx-and-rx" in last_cmd
+    assert "discover-interval=30s" in last_cmd
+    assert "lldp-med=yes" in last_cmd
 
     # Validation errors
     err_list = _run(neighbors.mikrotik_update_neighbor_discovery_settings(ctx, discover_interface_list="bad;list"))
