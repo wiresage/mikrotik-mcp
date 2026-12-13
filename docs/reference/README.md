@@ -30,6 +30,7 @@ area with a single module the `README.md` is the page itself. See
 - **[NAT](firewall/nat.md)** - NAT Rules Management
 - **[Raw rules](firewall/raw.md)** - IPv4 and IPv6 Firewall Raw Rules (pre-conntrack)
 - **[Address Lists](firewall/address-list.md)** - IPv4 and IPv6 Firewall Address Lists
+- **[Connection Tracking](firewall/connection.md)** - Tracked IPv4 connections and tracking settings
 
 ### [Interfaces](interfaces/README.md)
 
@@ -76,4 +77,3 @@ area with a single module the `README.md` is the page itself. See
 ### [VPN](vpn/README.md)
 
 - **[IPsec](vpn/README.md)** - IPsec VPN Status
-- [Connection Tracking](firewall/connection.md)
