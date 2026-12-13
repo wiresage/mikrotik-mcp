@@ -1,90 +1,68 @@
 # Firewall Connection Tracking
 
-Tools for inspecting and managing the RouterOS connection tracking table and its global settings (`/ip firewall connection`).
+Tools for the connections RouterOS tracks (`/ip firewall connection`) and the tracking settings
+(`/ip firewall connection tracking`). IPv4 only: `/ipv6 firewall connection` is not exposed.
 
-Connection tracking monitors all active connections through the router, including TCP state, UDP timeouts, NAT mappings, and packet/byte counters.
+RouterOS tracks connections when tracking is on, or `auto` and the router has firewall or NAT rules.
 
-## `get_connection_tracking_settings`
+The connection tools share these filters. They combine with AND:
 
-Reports global connection tracking settings, timeouts, and table capacity.
-
-- Parameters:
-  - `device` (optional): Target device title in multi-device setups
-
-- Example:
-  ```
-  get_connection_tracking_settings()
-  ```
-
-## `update_connection_tracking_settings`
-
-Updates global connection tracking settings such as timeouts, maximum table capacity, and state handling.
-
-- Parameters:
-  - `enabled` (optional): `"yes"`, `"no"`, or `"auto"`
-  - `tcp_established_timeout` (optional): e.g. `"1d"`, `"12h"`, `"30m"`
-  - `tcp_syn_sent_timeout` (optional): e.g. `"5s"`
-  - `tcp_close_wait_timeout` (optional): e.g. `"10s"`
-  - `udp_timeout` (optional): e.g. `"30s"`
-  - `udp_stream_timeout` (optional): e.g. `"3m"`
-  - `icmp_timeout` (optional): e.g. `"10s"`
-  - `generic_timeout` (optional): e.g. `"10m"`
-  - `max_entries` (optional): Maximum connection table size (integer)
-  - `loose_tcp_tracking` (optional): `"yes"` or `"no"`
-
-- Example:
-  ```
-  update_connection_tracking_settings(tcp_established_timeout="12h", max_entries=100000)
-  ```
+- `src_address`, `dst_address`: one IPv4 address (`"192.168.88.10"`) or a subnet (`"192.168.88.0/24"`). An address
+  matches only that address.
+- `src_port`, `dst_port`: 1 to 65535.
+- `protocol`: `"tcp"`, `"udp"`, `"icmp"`, `"gre"`, `"ipsec-esp"`.
+- `tcp_state` (count and list only): `"established"`, `"syn-sent"`, `"syn-received"`, `"fin-wait"`, `"close-wait"`,
+  `"last-ack"`, `"time-wait"`, `"close"`.
 
 ## `get_connection_tracking_count`
 
-Reports the total number of tracked firewall connections matching optional criteria without returning full connection listings.
+Counts the connections that match, without listing them.
 
-- Parameters:
-  - `protocol` (optional): `"tcp"`, `"udp"`, `"icmp"`, `"gre"`, `"ipsec-esp"`, `"all"`
-  - `tcp_state` (optional): `"established"`, `"time-wait"`, `"close"`, `"syn-sent"`, `"syn-received"`, `"fin-wait"`, `"close-wait"`, `"last-ack"`
-  - `src_address` (optional): Filter by source IP or subnet
-  - `dst_address` (optional): Filter by destination IP or subnet
-  - `src_port` (optional): Filter by source port (1-65535)
-  - `dst_port` (optional): Filter by destination port (1-65535)
-
-- Examples:
-  ```
-  get_connection_tracking_count()                                    # total connections
-  get_connection_tracking_count(protocol="tcp", tcp_state="established")
-  get_connection_tracking_count(dst_port=443)                        # active HTTPS flows
-  ```
+```
+get_connection_tracking_count()                                      # all connections
+get_connection_tracking_count(protocol="tcp", tcp_state="established")
+get_connection_tracking_count(src_address="192.168.88.0/24")         # one LAN
+```
 
 ## `list_firewall_connections`
 
-Lists active firewall connections with addresses, ports, protocol states, and transfer counters.
+Lists matching connections, one line each: protocol, source and destination, TCP state, time left, bytes and packets
+sent and received, and the reply addresses when NAT applies.
 
-- Parameters:
-  - Same filtering options as `get_connection_tracking_count`
-  - Output is capped to 150 lines to conserve LLM context
+- Parameters: the filters above, and `limit` (1 to 200, default 50). The header says how many matched.
 
-- Examples:
-  ```
-  list_firewall_connections(src_address="192.168.1.100")
-  list_firewall_connections(protocol="tcp", dst_port=80)
-  ```
+```
+list_firewall_connections(src_address="192.168.88.10")
+list_firewall_connections(dst_port=443, limit=20)
+```
 
 ## `remove_firewall_connections`
 
-Terminates active firewall connections matching specific address, port, or protocol filters.
+Terminates matching connections and checks that they are gone. Needs an address or a port; `protocol` only narrows the
+match. Traffic that is still flowing is tracked again as new connections, but NAT'd sessions break.
 
-> **Safety:** At least one filter (`src_address`, `dst_address`, `src_port`, `dst_port`, `protocol`) must be specified to prevent accidental deletion of all connection entries.
+```
+remove_firewall_connections(src_address="192.168.88.50")             # everything from one host
+remove_firewall_connections(dst_port=5060, protocol="udp")           # stale SIP connections
+```
 
-- Parameters:
-  - `src_address` (optional): Source IP or subnet
-  - `dst_address` (optional): Destination IP or subnet
-  - `src_port` (optional): Source port (1-65535)
-  - `dst_port` (optional): Destination port (1-65535)
-  - `protocol` (optional): Protocol e.g. `"tcp"`, `"udp"`
+## `get_connection_tracking_settings`
 
-- Examples:
-  ```
-  remove_firewall_connections(src_address="192.168.1.50")            # reset connections from host
-  remove_firewall_connections(dst_port=8080)                         # terminate connections to port
-  ```
+Reports whether tracking is on, the timeouts, and the table size (`total-entries`, `max-entries`).
+
+## `update_connection_tracking_settings`
+
+Changes the settings and reads each changed value back.
+
+- Parameters (all optional):
+  - `enabled`: `"yes"`, `"no"` or `"auto"`. **`"no"` stops NAT and connection-state firewall rules, which can cut
+    access to the router.** Consider `enable_safe_mode` first.
+  - `loose_tcp_tracking`: `true` or `false`
+  - `tcp_established_timeout`, `tcp_syn_sent_timeout`, `tcp_close_wait_timeout`, `udp_timeout`, `udp_stream_timeout`,
+    `icmp_timeout`, `generic_timeout`: RouterOS durations such as `"30s"`, `"10m"`, `"1d"`
+
+`max-entries` is set by RouterOS from the router's memory and cannot be changed.
+
+```
+update_connection_tracking_settings(tcp_established_timeout="12h", udp_timeout="30s")
+```

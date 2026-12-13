@@ -86,6 +86,7 @@ sections:
       - /ip/firewall/mangle
       - /ip/firewall/raw
       - /ip/firewall/connection
+      - /ip/firewall/connection/tracking
       - /ip/route
       - /ip/route/cache
       - /ip/arp
@@ -1266,10 +1267,29 @@ menus:
   /ip/firewall/connection:
     title: Connection tracking
     section: IP
-    notes: Not implemented.
+    notes: IPv4 connections only; /ipv6 firewall connection is not exposed.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [list_firewall_connections, get_connection_tracking_count]
+        params: [protocol, tcp-state, src-address, dst-address, src-port, dst-port]
+      remove:
+        status: implemented
+        tools: [remove_firewall_connections]
+        params: [numbers]
+
+  /ip/firewall/connection/tracking:
+    title: Connection tracking settings
+    section: IP
+    commands:
+      print:
+        status: implemented
+        tools: [get_connection_tracking_settings]
+      set:
+        status: implemented
+        tools: [update_connection_tracking_settings]
+        params: [enabled, loose-tcp-tracking, tcp-established-timeout, tcp-syn-sent-timeout, tcp-close-wait-timeout, udp-timeout, udp-stream-timeout, icmp-timeout, generic-timeout]
+        accepted_gaps: [liberal-tcp-tracking, tcp-syn-received-timeout, tcp-fin-wait-timeout, tcp-last-ack-timeout, tcp-time-wait-timeout, tcp-close-timeout, tcp-max-retrans-timeout, tcp-unacked-timeout]
 
   /ip/route:
     title: IPv4 routes
@@ -2791,21 +2811,6 @@ server_tools:
     kind: command
     note: Monitors real-time wireless interface status.
 
-  get_connection_tracking_count:
-    kind: command
-    note: Manages /ip/firewall/connection.
-  get_connection_tracking_settings:
-    kind: command
-    note: Manages /ip/firewall/connection.
-  list_firewall_connections:
-    kind: command
-    note: Manages /ip/firewall/connection.
-  remove_firewall_connections:
-    kind: command
-    note: Manages /ip/firewall/connection.
-  update_connection_tracking_settings:
-    kind: command
-    note: Manages /ip/firewall/connection.
 excluded:
   - menu: /container
     reason: Container management is out of scope.

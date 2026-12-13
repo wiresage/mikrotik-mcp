@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 183/350 in-scope commands implemented (52%) · **Partial:** 7 · **Planned:** 152 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 187/353 in-scope commands implemented (53%) · **Partial:** 7 · **Planned:** 151 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -326,9 +326,13 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `enable` — `enable_raw_rule`
   - [x] `disable` — `disable_raw_rule`
   - [x] `move` — `move_raw_rule`
-- [ ] **Connection tracking** (`/ip/firewall/connection`)
-  - Not implemented.
-  - [ ] `print` — not implemented
+- [x] **Connection tracking** (`/ip/firewall/connection`)
+  - IPv4 connections only; /ipv6 firewall connection is not exposed.
+  - [x] `print` — `list_firewall_connections`, `get_connection_tracking_count`
+  - [x] `remove` — `remove_firewall_connections`
+- [x] **Connection tracking settings** (`/ip/firewall/connection/tracking`)
+  - [x] `print` — `get_connection_tracking_settings`
+  - [x] `set` — `update_connection_tracking_settings`
 - [x] **IPv4 routes** (`/ip/route`)
   - Route creation, listing, update, removal, enable/disable and path check are exposed. Dedicated routing tables and routing rules are not.
   - [x] `add` — `add_route`, `add_default_route`, `add_blackhole_route`
@@ -625,11 +629,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `get_connection_tracking_count` — command — Manages /ip/firewall/connection.
-- [x] `get_connection_tracking_settings` — command — Manages /ip/firewall/connection.
-- [x] `list_firewall_connections` — command — Manages /ip/firewall/connection.
-- [x] `remove_firewall_connections` — command — Manages /ip/firewall/connection.
-- [x] `update_connection_tracking_settings` — command — Manages /ip/firewall/connection.
 
 ## Excluded / out of scope
 
