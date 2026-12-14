@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 198/359 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 146 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 207/371 in-scope commands implemented (56%) · **Partial:** 7 · **Planned:** 149 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -15,6 +15,40 @@ Legend: `[x]` implemented/mapped or not applicable · `[ ]` not implemented, par
 Legacy v6 commands count as not implemented for RouterOS 7.
 A checked command means the tool exists and its declared parameters map to the manual;
 it does not prove runtime correctness on every RouterOS version.
+
+## Containers
+
+- [ ] **Containers** (`/container`)
+  - Initial RouterOS 7.25.3 support covers listing, creation from a remote image or local archive, common runtime/resource settings, start/stop and removal of containers confirmed stopped, selected lifecycle commands and image repull/update/save, bounded one-shot commands, direct environment variables, serial0 passthrough and read-only network inspection. Check-update and network changes remain planned. Only the documented serial0:"" device mapping is supported; privileged is intentionally excluded by project policy. Direct mount support accepts one src/dst/mode mapping per request; use mountlists for multiple mount entries.
+  - [x] `add` — `create_container`
+  - [x] `print` — `list_containers`
+  - [x] `set` — `update_container`, `set_container_serial_passthrough`
+  - [x] `remove` — `remove_container`
+  - [x] `save` — `save_container_image`
+  - [ ] `check-update` — not implemented
+  - [x] `kill` — `kill_container`
+  - [x] `repull` — `repull_container`
+  - [x] `restart` — `restart_container`
+  - [x] `shell` — `run_container_command`
+  - [x] `start` — `start_container`
+  - [x] `stop` — `stop_container`
+  - [x] `update` — `update_container_image`
+- [x] **Container settings** (`/container/config`)
+  - Registry, extraction directory, global memory high limit and credentials; the registry password is never read back.
+  - [x] `print` — `get_container_config`
+  - [x] `set` — `update_container_config`
+- [x] **Container environment variables** (`/container/envs`)
+  - Variable values can contain credentials; listing omits them and writes redact values from command logs and notifications.
+  - [x] `add` — `create_container_env`
+  - [x] `print` — `list_container_envs`
+  - [x] `set` — `update_container_env`
+  - [x] `remove` — `remove_container_env`
+- [x] **Container mounts** (`/container/mounts`)
+  - RouterOS source paths may be initialized from the container image when they do not exist; mount changes affect persistent data.
+  - [x] `add` — `create_container_mount`
+  - [x] `print` — `list_container_mounts`
+  - [x] `set` — `update_container_mount`
+  - [x] `remove` — `remove_container_mount`
 
 ## Interfaces
 
@@ -130,12 +164,12 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `print` — not implemented
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
-- [ ] **Virtual Ethernet** (`/interface/veth`)
-  - Not implemented. Virtual Ethernet interfaces are not exposed.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
+- [x] **Virtual Ethernet** (`/interface/veth`)
+  - Manages RouterOS virtual Ethernet interfaces used by containers. Static container addresses, gateways, DHCP and MAC addresses are supported; the matching router address, bridge membership and firewall policy are managed through their respective interface/IP/firewall tools.
+  - [x] `add` — `create_veth_interface`
+  - [x] `print` — `list_veth_interfaces`
+  - [x] `set` — `update_veth_interface`
+  - [x] `remove` — `remove_veth_interface`
 - [ ] **VRRP** (`/interface/vrrp`)
   - Not implemented. VRRP is not exposed.
   - [ ] `add` — not implemented
@@ -614,6 +648,10 @@ it does not prove runtime correctness on every RouterOS version.
 
 These tools do not map to a single RouterOS menu command.
 
+- [x] `plan_container_networking` — composite — Generates a RouterOS 7.25 IPv4 veth/bridge and optional masquerade preview; does not read or modify device state.
+- [x] `check_container_networking` — composite — Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.
+- [x] `inspect_container_firewall` — composite — Lists exact interface/address-matched IPv4 and IPv6 NAT/filter rules; does not evaluate full policy or change configuration.
+- [x] `check_container_prerequisites` — composite — Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.
 - [x] `list_devices` — server — Inventory discovery; no RouterOS command.
 - [x] `safe_mode_status` — interactive — Reads the persistent safe-mode shell state.
 - [x] `enable_safe_mode` — interactive — Opens a persistent shell and sends Ctrl-X.
@@ -641,7 +679,6 @@ These tools do not map to a single RouterOS menu command.
 
 | Menu | Reason |
 |---|---|
-| `/container` | Container management is out of scope. |
 | `/routing/bgp` | Requires a dedicated routing scope. |
 | `/routing/ospf` | Requires a dedicated routing scope. |
 | `/ip/hotspot` | Hotspot management is out of scope. |

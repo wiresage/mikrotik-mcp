@@ -205,6 +205,46 @@ def test_ssh_client_returns_stderr_when_no_stdout(monkeypatch):
     assert client.execute_command("/x") == "failure: nope"
 
 
+def test_execute_command_caps_ssh_output(monkeypatch):
+    from types import SimpleNamespace
+    from mcp_mikrotik.mikrotik_ssh_client import MikroTikSSHClient
+    import mcp_mikrotik.mikrotik_ssh_client as mod
+
+    class Channel:
+        def __init__(self):
+            self.output = b"0123456789"
+            self.error = b""
+            self.closed = False
+
+        def settimeout(self, _timeout): pass
+        def recv_ready(self): return bool(self.output)
+        def recv_stderr_ready(self): return bool(self.error)
+        def recv(self, size):
+            result, self.output = self.output[:size], self.output[size:]
+            return result
+        def recv_stderr(self, size):
+            result, self.error = self.error[:size], self.error[size:]
+            return result
+        def exit_status_ready(self): return not self.output and not self.error
+        def close(self): self.closed = True
+
+    channel = Channel()
+
+    class DummySSH:
+        def set_missing_host_key_policy(self, _policy): pass
+        def connect(self, **kwargs): pass
+        def exec_command(self, command, timeout=None):
+            return None, SimpleNamespace(channel=channel), SimpleNamespace(channel=channel)
+        def close(self): pass
+
+    monkeypatch.setattr(mod.paramiko, "SSHClient", lambda: DummySSH())
+    client = MikroTikSSHClient(host="h", username="u", password="p", key_filename=None)
+    assert client.connect() is True
+    output = client.execute_command("/container/shell", max_output_bytes=5)
+    assert output == "01234\n... output truncated at 5 bytes"
+    assert channel.closed
+
+
 # ---------------------------------------------------------------------------
 # SFTP file transfer: download_file / upload_file
 # ---------------------------------------------------------------------------

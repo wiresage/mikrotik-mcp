@@ -24,6 +24,12 @@
 # Run `python scripts/api_coverage.py --write` after editing.
 
 sections:
+  - title: Containers
+    menus:
+      - /container
+      - /container/config
+      - /container/envs
+      - /container/mounts
   - title: Interfaces
     menus:
       - /interface
@@ -167,6 +173,129 @@ sections:
       - /routing/table
 
 menus:
+  /container:
+    title: Containers
+    section: Containers
+    notes: >-
+      Initial RouterOS 7.25.3 support covers listing, creation from a remote
+      image or local archive, common runtime/resource settings, start/stop and
+      removal of containers confirmed stopped, selected lifecycle commands and
+      image repull/update/save, bounded one-shot commands, direct environment variables, serial0 passthrough and read-only network inspection. Check-update and network changes remain planned.
+      Only the documented serial0:"" device mapping is supported; privileged is intentionally excluded by project policy.
+      Direct mount support accepts one src/dst/mode mapping per request; use mountlists for multiple mount entries.
+    manual_paths: [/container, /container/save]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container]
+        params: [name, interface, remote-image, file, root-dir, layer-dir, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, mount, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs]
+        accepted_gaps: [labels, privileged, shell]
+      print:
+        status: implemented
+        tools: [list_containers]
+        params: [name]
+      set:
+        status: implemented
+        tools: [update_container, set_container_serial_passthrough]
+        params: [interface, start-on-boot, logging, comment, check-certificate, ignore-remote-image-change, env, mount, hostname, domain-name, workdir, dns, default-dns, envlists, mountlists, user, cpu-list, memory-high, memory-max, swap-max, shm-size, layer-dir, restart-policy, restart-interval, restart-max-count, stop-on-unhealthy, stop-signal, stop-time, entrypoint, cmd, healthcheck-cmd, healthcheck-interval, healthcheck-timeout, healthcheck-start-period, healthcheck-start-interval, healthcheck-retries, hosts, tmpfs, devices]
+        accepted_gaps: [labels, privileged, shell]
+      remove:
+        status: implemented
+        tools: [remove_container]
+        params: [name]
+      start:
+        status: implemented
+        tools: [start_container]
+      stop:
+        status: implemented
+        tools: [stop_container]
+      restart:
+        status: implemented
+        tools: [restart_container]
+      kill:
+        status: implemented
+        tools: [kill_container]
+        params: [signal]
+      repull:
+        status: implemented
+        tools: [repull_container]
+      update:
+        status: implemented
+        tools: [update_container_image]
+      check-update:
+        status: planned
+      save:
+        status: implemented
+        tools: [save_container_image]
+        params: [file, commit, name]
+      shell:
+        status: implemented
+        tools: [run_container_command]
+        params: [cmd, timeout, user, no-sh]
+
+  /container/config:
+    title: Container settings
+    section: Containers
+    notes: Registry, extraction directory, global memory high limit and credentials; the registry password is never read back.
+    manual_paths: [/container/config]
+    commands:
+      print:
+        status: implemented
+        tools: [get_container_config]
+        params: [registry-url, tmpdir, layer-dir, memory-high, memory-max, swap-max, username]
+      set:
+        status: implemented
+        tools: [update_container_config]
+        params: [registry-url, tmpdir, layer-dir, memory-high, memory-max, swap-max, username, password]
+
+  /container/envs:
+    title: Container environment variables
+    section: Containers
+    notes: Variable values can contain credentials; listing omits them and writes redact values from command logs and notifications.
+    manual_paths: [/container/envs]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container_env]
+        params: [list, key, value]
+      print:
+        status: implemented
+        tools: [list_container_envs]
+        params: [list, key]
+        accepted_gaps: [value]
+      set:
+        status: implemented
+        tools: [update_container_env]
+        params: [list, key, value]
+      remove:
+        status: implemented
+        tools: [remove_container_env]
+        params: [list, key]
+
+  /container/mounts:
+    title: Container mounts
+    section: Containers
+    notes: RouterOS source paths may be initialized from the container image when they do not exist; mount changes affect persistent data.
+    manual_paths: [/container/mounts]
+    commands:
+      add:
+        status: implemented
+        tools: [create_container_mount]
+        params: [list, src, dst, mode]
+      print:
+        status: implemented
+        tools: [list_container_mounts]
+        params: [list, src, dst, mode]
+      set:
+        status: implemented
+        tools: [update_container_mount]
+        params: [src, dst, mode]
+        accepted_gaps: [list]
+      remove:
+        status: implemented
+        tools: [remove_container_mount]
+        params: [list, dst]
+
   /interface:
     title: Interfaces (generic)
     section: Interfaces
@@ -2277,16 +2406,28 @@ menus:
   /interface/veth:
     title: Virtual Ethernet
     section: Interfaces
-    notes: Not implemented. Virtual Ethernet interfaces are not exposed.
+    notes: >-
+      Manages RouterOS virtual Ethernet interfaces used by containers. Static
+      container addresses, gateways, DHCP and MAC addresses are supported;
+      the matching router address, bridge membership and firewall policy are
+      managed through their respective interface/IP/firewall tools.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_veth_interface]
+        params: [name, address, gateway, gateway6, dhcp, mac-address, container-mac-address, comment]
       print:
-        status: planned
+        status: implemented
+        tools: [list_veth_interfaces]
+        params: [name]
       set:
-        status: planned
+        status: implemented
+        tools: [update_veth_interface]
+        params: [name, address, gateway, gateway6, dhcp, mac-address, container-mac-address, disabled, comment]
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_veth_interface]
+        params: [name]
 
   /interface/vrrp:
     title: VRRP
@@ -2792,6 +2933,18 @@ menus:
         status: planned
 
 server_tools:
+  plan_container_networking:
+    kind: composite
+    note: Generates a RouterOS 7.25 IPv4 veth/bridge and optional masquerade preview; does not read or modify device state.
+  check_container_networking:
+    kind: composite
+    note: Reads veth, bridge-port, IPv4 and IPv6 address state for named container interfaces; does not inspect NAT/firewall policy or change configuration.
+  inspect_container_firewall:
+    kind: composite
+    note: Lists exact interface/address-matched IPv4 and IPv6 NAT/filter rules; does not evaluate full policy or change configuration.
+  check_container_prerequisites:
+    kind: composite
+    note: Reads container package, device-mode, veth and optionally env/mount list state; changes nothing.
   list_devices:
     kind: server
     note: Inventory discovery; no RouterOS command.
@@ -2859,8 +3012,6 @@ server_tools:
     kind: command
     note: Monitors real-time wireless interface status.
 excluded:
-  - menu: /container
-    reason: Container management is out of scope.
   - menu: /routing/bgp
     reason: Requires a dedicated routing scope.
   - menu: /routing/ospf

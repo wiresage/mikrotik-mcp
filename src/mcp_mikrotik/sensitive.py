@@ -26,6 +26,7 @@ _PRIVATE_KEY_BLOCK = re.compile(
 
 SENSITIVE_PARAMETER_NAMES = frozenset({
     "password",
+    "env_value",
     "passphrase",
     "private_key",
     "preshared_key",
