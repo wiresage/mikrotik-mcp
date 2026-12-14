@@ -5,7 +5,7 @@ Source: [`src/mcp_mikrotik/scope/interfaces/`](../../../src/mcp_mikrotik/scope/i
 
 | Module | What it covers | Reference |
 |---|---|---|
-| `generic` | List, get, enable and disable an interface of any type | [Interfaces](generic.md) |
+| `generic` | List, get, enable and disable an interface of any type; monitor its traffic and Ethernet link | [Interfaces](generic.md) |
 | `vlan` | VLAN interfaces (`/interface vlan`) | [VLAN](vlan.md) |
 | `veth` | Virtual Ethernet interfaces used by containers (`/interface/veth`) | [VETH](veth.md) |
 | `bridge` | Bridge VLAN table and bridge-port PVID (`/interface bridge vlan`, `/interface bridge port`) | [Bridge](bridge.md) |

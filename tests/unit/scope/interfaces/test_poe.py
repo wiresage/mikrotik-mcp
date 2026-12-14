@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from tests.conftest import FakeExecutor
 
 
@@ -67,3 +69,19 @@ def test_get_poe_settings_command(ctx, monkeypatch):
 
     _run(poe.mikrotik_get_poe_settings(ctx, name="ether1"))
     assert fake.commands[-1] == '/interface ethernet poe print detail where name="ether1"'
+
+
+@pytest.mark.parametrize("tool, args", [
+    ("mikrotik_get_poe_monitor", {"interfaces": "ether1"}),
+    ("mikrotik_list_poe", {}),
+    ("mikrotik_get_poe_settings", {"name": "ether1"}),
+])
+def test_a_device_without_poe_is_not_reported_as_data(ctx, monkeypatch, tool, args):
+    from mcp_mikrotik.scope.interfaces import poe
+
+    async def fake(cmd, _ctx, device=None):
+        return "bad command name poe (line 1 column 21)"
+
+    monkeypatch.setattr(poe, "execute_mikrotik_command", fake, raising=True)
+    out = _run(getattr(poe, tool)(ctx, **args))
+    assert out.startswith("PoE is not supported on this device")

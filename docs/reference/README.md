@@ -38,6 +38,7 @@ area with a single module the `README.md` is the page itself. See
 - **[NAT](firewall/nat.md)** - NAT Rules Management
 - **[Raw rules](firewall/raw.md)** - IPv4 and IPv6 Firewall Raw Rules (pre-conntrack)
 - **[Address Lists](firewall/address-list.md)** - IPv4 and IPv6 Firewall Address Lists
+- **[Connection Tracking](firewall/connection.md)** - Tracked IPv4 connections and tracking settings
 
 ### [Interfaces](interfaces/README.md)
 
@@ -77,6 +78,7 @@ area with a single module the `README.md` is the page itself. See
 - **[System](system/info.md)** - System Resource, Health, Clock, Packages
 - **[Scheduler](system/scheduler.md)** - Scheduled Tasks and Scripts
 - **[Backup](system/backup.md)** - Backup and Export Management
+- **[Certificates](system/certificates.md)** - Certificates, ACME and CRL
 
 ### [Users](users/README.md)
 

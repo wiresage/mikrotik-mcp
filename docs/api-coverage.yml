@@ -92,6 +92,7 @@ sections:
       - /ip/firewall/mangle
       - /ip/firewall/raw
       - /ip/firewall/connection
+      - /ip/firewall/connection/tracking
       - /ip/route
       - /ip/route/cache
       - /ip/arp
@@ -147,6 +148,8 @@ sections:
       - /system/script
       - /system/backup
       - /certificate
+      - /certificate/settings
+      - /certificate/crl
       - /system/identity
       - /system/logging
       - /system/ntp
@@ -296,13 +299,17 @@ menus:
   /interface:
     title: Interfaces (generic)
     section: Interfaces
-    notes: Generic listing and enable/disable. Type-specific creation lives in the dedicated menus.
+    notes: Generic listing, traffic monitoring and enable/disable. Type-specific creation lives in the dedicated menus.
     commands:
       print:
         status: implemented
         tools: [list_interfaces, get_interface]
-        params: [name, type, running, disabled]
+        params: [name, type, running, disabled, stats]
         accepted_gaps: [l2mtu, mtu]
+      monitor-traffic:
+        status: implemented
+        tools: [monitor_interface_traffic]
+        params: [interface]
       enable:
         status: implemented
         tools: [enable_interface]
@@ -315,12 +322,16 @@ menus:
   /interface/ethernet:
     title: Ethernet
     section: Interfaces
-    notes: Not implemented. Link speed, duplex, MTU, flow control and SFP settings are not exposed.
+    notes: Link status, speed and duplex can be read; link settings, MTU, flow control and SFP settings are not exposed.
     commands:
       print:
         status: planned
       set:
         status: planned
+      monitor:
+        status: implemented
+        tools: [monitor_ethernet_interface]
+        params: [numbers]
 
   /interface/list:
     title: Interface lists
@@ -1387,10 +1398,29 @@ menus:
   /ip/firewall/connection:
     title: Connection tracking
     section: IP
-    notes: Not implemented.
+    notes: IPv4 connections only; /ipv6 firewall connection is not exposed.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [list_firewall_connections, get_connection_tracking_count]
+        params: [protocol, tcp-state, src-address, dst-address, src-port, dst-port]
+      remove:
+        status: implemented
+        tools: [remove_firewall_connections]
+        params: [numbers]
+
+  /ip/firewall/connection/tracking:
+    title: Connection tracking settings
+    section: IP
+    commands:
+      print:
+        status: implemented
+        tools: [get_connection_tracking_settings]
+      set:
+        status: implemented
+        tools: [update_connection_tracking_settings]
+        params: [enabled, loose-tcp-tracking, tcp-established-timeout, tcp-syn-sent-timeout, tcp-close-wait-timeout, udp-timeout, udp-stream-timeout, icmp-timeout, generic-timeout]
+        accepted_gaps: [liberal-tcp-tracking, tcp-syn-received-timeout, tcp-fin-wait-timeout, tcp-last-ack-timeout, tcp-time-wait-timeout, tcp-close-timeout, tcp-max-retrans-timeout, tcp-unacked-timeout]
 
   /ip/route:
     title: IPv4 routes
@@ -2130,18 +2160,64 @@ menus:
   /certificate:
     title: Certificates
     section: System
-    notes: Not implemented.
     commands:
       add:
-        status: planned
+        status: implemented
+        tools: [create_certificate]
+        params: [name, common-name, key-size, days-valid, key-usage, subject-alt-name, trusted]
+        accepted_gaps: [copy-from, country, state, locality, organization, unit, digest-algorithm, trust-store]
+      add-acme:
+        status: implemented
+        tools: [request_acme_certificate]
+        params: [domain-names, name, directory-url]
+        accepted_gaps: [eab-kid, eab-key-b64]
       print:
-        status: planned
+        status: implemented
+        tools: [list_certificates, get_certificate, check_certificate_expiry]
+        params: [name, expired, trusted, authority]
       set:
-        status: planned
+        status: implemented
+        tools: [update_certificate]
+        params: [numbers, name, trusted]
+        accepted_gaps: [common-name, subject-alt-name, country, state, locality, organization, unit, days-valid, digest-algorithm, key-size, key-usage, trust-store]
       remove:
-        status: planned
+        status: implemented
+        tools: [remove_certificate]
+        params: [numbers]
       sign:
-        status: planned
+        status: implemented
+        tools: [sign_certificate]
+        params: [number, ca]
+        accepted_gaps: [ca-crl-host, ca-on-smart-card, name]
+      import:
+        status: implemented
+        tools: [import_certificate]
+        params: [file-name, passphrase]
+        accepted_gaps: [name, no-key-export, trust-store, trusted]
+      export-certificate:
+        status: implemented
+        tools: [export_certificate]
+        params: [numbers, file-name, type, export-passphrase]
+
+  /certificate/settings:
+    title: Certificate settings
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [get_certificate_settings]
+      set:
+        status: implemented
+        tools: [update_certificate_settings]
+        params: [crl-download, crl-use, crl-store, builtin-trust-store]
+
+  /certificate/crl:
+    title: Certificate revocation lists
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [list_crl]
 
   /system/identity:
     title: System identity
@@ -2935,7 +3011,6 @@ server_tools:
   monitor_wireless_interface:
     kind: command
     note: Monitors real-time wireless interface status.
-
 excluded:
   - menu: /routing/bgp
     reason: Requires a dedicated routing scope.

@@ -53,10 +53,11 @@ it does not prove runtime correctness on every RouterOS version.
 ## Interfaces
 
 - [x] **Interfaces (generic)** (`/interface`)
-  - Generic listing and enable/disable. Type-specific creation lives in the dedicated menus.
+  - Generic listing, traffic monitoring and enable/disable. Type-specific creation lives in the dedicated menus.
   - [x] `print` — `list_interfaces`, `get_interface`
   - [x] `enable` — `enable_interface`
   - [x] `disable` — `disable_interface`
+  - [x] `monitor-traffic` — `monitor_interface_traffic`
 - [x] **VLAN** (`/interface/vlan`)
   - [x] `add` — `create_vlan_interface`
   - [x] `print` — `list_vlan_interfaces`, `get_vlan_interface`
@@ -114,9 +115,10 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `print` — not implemented
   - [ ] `remove` — not implemented
 - [ ] **Ethernet** (`/interface/ethernet`)
-  - Not implemented. Link speed, duplex, MTU, flow control and SFP settings are not exposed.
+  - Link status, speed and duplex can be read; link settings, MTU, flow control and SFP settings are not exposed.
   - [ ] `print` — not implemented
   - [ ] `set` — not implemented
+  - [x] `monitor` — `monitor_ethernet_interface`
 - [ ] **PoE** (`/interface/ethernet/poe`)
   - Read-only monitoring is exposed; PoE-out settings and power-cycle are not implemented.
   - [x] `print` — `list_poe`, `get_poe_settings`
@@ -358,9 +360,13 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `enable` — `enable_raw_rule`
   - [x] `disable` — `disable_raw_rule`
   - [x] `move` — `move_raw_rule`
-- [ ] **Connection tracking** (`/ip/firewall/connection`)
-  - Not implemented.
-  - [ ] `print` — not implemented
+- [x] **Connection tracking** (`/ip/firewall/connection`)
+  - IPv4 connections only; /ipv6 firewall connection is not exposed.
+  - [x] `print` — `list_firewall_connections`, `get_connection_tracking_count`
+  - [x] `remove` — `remove_firewall_connections`
+- [x] **Connection tracking settings** (`/ip/firewall/connection/tracking`)
+  - [x] `print` — `get_connection_tracking_settings`
+  - [x] `set` — `update_connection_tracking_settings`
 - [x] **IPv4 routes** (`/ip/route`)
   - Route creation, listing, update, removal, enable/disable and path check are exposed. Dedicated routing tables and routing rules are not.
   - [x] `add` — `add_route`, `add_default_route`, `add_blackhole_route`
@@ -561,13 +567,20 @@ it does not prove runtime correctness on every RouterOS version.
   - The manual documents save and load as separate command pages.
   - [x] `save` — `create_backup`
   - [x] `load` — `restore_backup`
-- [ ] **Certificates** (`/certificate`)
-  - Not implemented.
-  - [ ] `add` — not implemented
-  - [ ] `print` — not implemented
-  - [ ] `set` — not implemented
-  - [ ] `remove` — not implemented
-  - [ ] `sign` — not implemented
+- [x] **Certificates** (`/certificate`)
+  - [x] `add` — `create_certificate`
+  - [x] `print` — `list_certificates`, `get_certificate`, `check_certificate_expiry`
+  - [x] `set` — `update_certificate`
+  - [x] `remove` — `remove_certificate`
+  - [x] `import` — `import_certificate`
+  - [x] `sign` — `sign_certificate`
+  - [x] `add-acme` — `request_acme_certificate`
+  - [x] `export-certificate` — `export_certificate`
+- [x] **Certificate settings** (`/certificate/settings`)
+  - [x] `print` — `get_certificate_settings`
+  - [x] `set` — `update_certificate_settings`
+- [x] **Certificate revocation lists** (`/certificate/crl`)
+  - [x] `print` — `list_crl`
 - [ ] **System identity** (`/system/identity`)
   - Not implemented.
   - [ ] `print` — not implemented

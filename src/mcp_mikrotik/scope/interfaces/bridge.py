@@ -320,7 +320,8 @@ async def mikrotik_update_bridge(
         updates.append(f"max-message-age={max_message_age}")
     if port_cost_mode:
         updates.append(f"port-cost-mode={port_cost_mode}")
-        checks.append(f"port-cost-mode={port_cost_mode}")
+        # RouterOS 7.24 matches port-cost-mode in a where clause only when the value is quoted
+        checks.append(f'port-cost-mode="{port_cost_mode}"')
     if comment is not None:
         updates.append(f'comment="{ros_quoted(comment)}"')
     if disabled is not None:
