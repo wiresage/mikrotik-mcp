@@ -128,6 +128,18 @@ sections:
       - /user/active
       - /user/ssh-keys
 
+  - title: PPP and VPN
+    menus:
+      - /ppp/secret
+      - /ppp/active
+      - /ppp/profile
+      - /interface/sstp-client
+      - /interface/ovpn-client
+      - /interface/l2tp-client
+      - /interface/sstp-server/server
+      - /interface/ovpn-server/server
+      - /interface/l2tp-server/server
+
   - title: System
     menus:
       - /system/resource
@@ -1458,6 +1470,186 @@ menus:
         tools: [list_ipsec_proposals]
         params: [name]
         accepted_gaps: [auth-algorithms, enc-algorithms, lifetime, pfs-group]
+
+  /ppp/secret:
+    title: PPP secrets
+    section: PPP and VPN
+    notes: A secret is unique by name and service, so the tools ask for the service when a name is shared by two accounts. Passwords are never returned.
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_secrets, get_ppp_secret]
+        params: [service, name]
+      add:
+        status: implemented
+        tools: [create_ppp_secret]
+        params: [name, password, service, profile, local-address, remote-address, comment, disabled]
+        accepted_gaps: [caller-id, routes, ipv6-routes, remote-ipv6-prefix, limit-bytes-in, limit-bytes-out, copy-from]
+      set:
+        status: implemented
+        tools: [update_ppp_secret]
+        params: [numbers, password, service, profile, local-address, remote-address, comment, disabled]
+        accepted_gaps: [name, caller-id, routes, ipv6-routes, remote-ipv6-prefix, limit-bytes-in, limit-bytes-out]
+      remove:
+        status: implemented
+        tools: [remove_ppp_secret]
+        params: [numbers]
+
+  /ppp/active:
+    title: Active PPP sessions
+    section: PPP and VPN
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_active, get_ppp_active]
+        params: [service, name]
+      remove:
+        status: implemented
+        tools: [disconnect_ppp_session]
+        params: [numbers]
+
+  /ppp/profile:
+    title: PPP profiles
+    section: PPP and VPN
+    notes: Read-only view; profiles are not created or changed.
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_profiles]
+      add:
+        status: planned
+      set:
+        status: planned
+      remove:
+        status: planned
+
+  /interface/sstp-client:
+    title: SSTP client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [certificate, verify-server-certificate, verify-server-address-from-certificate, authentication, pfs, tls-version, ciphers, add-sni, http-proxy, proxy-port, keepalive-timeout, add-default-route, dial-on-demand, max-mtu, max-mru, mrru, copy-from, default-route-distance]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [name, certificate, verify-server-certificate, verify-server-address-from-certificate, authentication, pfs, tls-version, ciphers, add-sni, http-proxy, proxy-port, keepalive-timeout, add-default-route, dial-on-demand, max-mtu, max-mru, mrru, default-route-distance]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/ovpn-client:
+    title: OpenVPN client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [certificate, verify-server-certificate, mode, protocol, auth, cipher, tls-version, use-peer-dns, add-default-route, route-nopull, max-mtu, mac-address, copy-from, disconnect-notify]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [name, certificate, verify-server-certificate, mode, protocol, auth, cipher, tls-version, use-peer-dns, add-default-route, route-nopull, max-mtu, mac-address, disconnect-notify]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/l2tp-client:
+    title: L2TP client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled. The L2TP client has no port setting.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, profile, comment, disabled]
+        accepted_gaps: [use-ipsec, ipsec-secret, keepalive-timeout, use-peer-dns, allow-fast-path, add-default-route, dial-on-demand, allow, max-mtu, max-mru, mrru, random-source-port, l2tp-proto-version, l2tpv3-digest-hash, l2tpv3-circuit-id, l2tpv3-cookie-length, copy-from, default-route-distance, src-address]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, profile, comment, disabled]
+        accepted_gaps: [name, use-ipsec, ipsec-secret, keepalive-timeout, use-peer-dns, allow-fast-path, add-default-route, dial-on-demand, allow, max-mtu, max-mru, mrru, random-source-port, l2tp-proto-version, l2tpv3-digest-hash, l2tpv3-circuit-id, l2tpv3-cookie-length, default-route-distance, src-address]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/sstp-server/server:
+    title: SSTP server
+    section: PPP and VPN
+    notes: One settings block. Enabling it opens a listening port.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [enabled, port, default-profile, certificate]
+        accepted_gaps: [max-mtu, max-mru, mrru, keepalive-timeout, authentication, verify-client-certificate, pfs, tls-version, ciphers]
+
+  /interface/ovpn-server/server:
+    title: OpenVPN servers
+    section: PPP and VPN
+    notes: On RouterOS 7 a list of named servers, none by default. The tools read and change a named server; adding and removing servers is not exposed.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+        params: [name]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [numbers, disabled, port, default-profile, certificate]
+        accepted_gaps: [name, mode, protocol, netmask, mac-address, max-mtu, keepalive-timeout, require-client-certificate, tls-version, auth, cipher, reneg-sec, redirect-gateway, push-routes, push-routes-ipv6, enable-tun-ipv6, tun-server-ipv6, ipv6-prefix-len, vrf, user-auth-method, comment]
+      add:
+        status: planned
+      remove:
+        status: planned
+
+  /interface/l2tp-server/server:
+    title: L2TP server
+    section: PPP and VPN
+    notes: One settings block with no port or certificate setting (it listens on UDP 1701). Enabling it opens that port.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [enabled, default-profile]
+        accepted_gaps: [use-ipsec, ipsec-secret, max-mtu, max-mru, mrru, authentication, keepalive-timeout, max-sessions, caller-id-type, one-session-per-host, allow-fast-path, l2tpv3-circuit-id, l2tpv3-cookie-length, l2tpv3-digest-hash, accept-pseudowire-type, accept-proto-version, l2tpv3-ether-interface-list]
 
   /ipv6/address:
     title: IPv6 address
@@ -2892,54 +3084,6 @@ server_tools:
     kind: command
     note: Monitors real-time wireless interface status.
 
-  create_ppp_secret:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  create_vpn_client:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  disconnect_ppp_session:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  get_ppp_active:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  get_ppp_secret:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  get_vpn_server_settings:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  list_ppp_active:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  list_ppp_profiles:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  list_ppp_secrets:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  list_vpn_clients:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  monitor_vpn_client:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  remove_ppp_secret:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  remove_vpn_client:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  update_ppp_secret:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  update_vpn_client:
-    kind: command
-    note: Manages /ppp and VPN entries.
-  update_vpn_server_settings:
-    kind: command
-    note: Manages /ppp and VPN entries.
 excluded:
   - menu: /container
     reason: Container management is out of scope.
@@ -2985,8 +3129,6 @@ excluded:
     reason: PPPoE client configuration is out of scope.
   - menu: /interface/lte
     reason: LTE configuration is out of scope.
-  - menu: /ppp
-    reason: PPP/PPPoE server management is out of scope.
   - menu: /radius
     reason: RADIUS client management is out of scope.
   - menu: /user-manager
@@ -3072,18 +3214,10 @@ excluded:
     reason: IPIP tunnels are out of scope.
   - menu: /interface/ipipv6
     reason: IPIPv6 tunnels are out of scope.
-  - menu: /interface/l2tp-client
-    reason: L2TP client configuration is out of scope.
   - menu: /interface/l2tp-ether
     reason: L2TP Ether interfaces are out of scope.
-  - menu: /interface/l2tp-server
-    reason: L2TP server configuration is out of scope.
   - menu: /interface/mesh
     reason: Mesh wireless configuration is out of scope.
-  - menu: /interface/ovpn-client
-    reason: OpenVPN client configuration is out of scope.
-  - menu: /interface/ovpn-server
-    reason: OpenVPN server configuration is out of scope.
   - menu: /interface/ppp-client
     reason: PPP client configuration is out of scope.
   - menu: /interface/ppp-server
@@ -3096,10 +3230,6 @@ excluded:
     reason: PPTP server configuration is out of scope.
   - menu: /interface/pwr-line
     reason: Power-line interfaces are out of scope.
-  - menu: /interface/sstp-client
-    reason: SSTP client configuration is out of scope.
-  - menu: /interface/sstp-server
-    reason: SSTP server configuration is out of scope.
   - menu: /interface/vpls
     reason: VPLS is out of scope.
   - menu: /interface/w60g
