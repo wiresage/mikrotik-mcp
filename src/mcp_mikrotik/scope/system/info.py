@@ -6,12 +6,16 @@ version — plus the ones it cannot carry at all: uptime, CPU and memory load,
 board voltage and temperature, and whether a newer release is available.
 """
 
+import re
 from typing import Optional
 
 from mcp.server.mcpserver import Context
 
 from ...app import mcp, READ, WRITE_IDEMPOTENT, annotate
 from ...connector import execute_mikrotik_command
+
+# The `status:` line of `/system package update print`.
+_UPDATE_STATUS = re.compile(r"(?im)^\s*status:[ \t]*(.*)$")
 
 
 async def _print(
@@ -128,29 +132,51 @@ async def mikrotik_get_system_package_update(ctx: Context, device: Optional[str]
     )
 
 
+async def _package_update_action(
+    ctx: Context, command: str, heading: str, failure: str, device: Optional[str]
+) -> str:
+    """Run an update action and report the status the router ends up with.
+
+    The command prints its progress blocks as it goes. A download without an
+    internet connection ends without an error line and leaves the stored status
+    empty, so the stored status is read afterwards and judged instead of the
+    command's own output: an error or no status at all is a failure.
+    """
+    result = await execute_mikrotik_command(command, ctx, device=device)
+    text = (result or "").strip()
+    if not text:
+        return f"Failed to {failure}: no output returned."
+    lowered = text.lower()
+    if "error:" in lowered or "failure" in lowered or "not enough permissions" in lowered:
+        return f"Failed to {failure}:\n\n{text}"
+    state = (await execute_mikrotik_command("/system package update print", ctx, device=device) or "").strip()
+    found = _UPDATE_STATUS.search(state)
+    status = found.group(1).strip() if found else ""
+    if not status or status.upper().startswith("ERROR"):
+        return f"Failed to {failure}: {status or 'the router reported no status for it'}.\n\n{state or text}"
+    return f"{heading}:\n\n{state}"
+
+
 @mcp.tool(name="check_system_package_update", annotations=annotate(WRITE_IDEMPOTENT, "Check System Package Update"))
 async def mikrotik_check_system_package_update(ctx: Context, device: Optional[str] = None) -> str:
     """Contacts MikroTik's update server to check for newer RouterOS packages."""
     await ctx.info("Checking for RouterOS package updates")
-    result = await execute_mikrotik_command(
-        "/system package update check-for-updates", ctx, device=device,
+    return await _package_update_action(
+        ctx, "/system package update check-for-updates",
+        "PACKAGE UPDATE CHECK", "check for package updates", device,
     )
-    if not result or not result.strip():
-        return "Failed to check for package updates: no output returned."
-    if "error:" in result.lower() or "failure" in result.lower() or "not enough permissions" in result.lower():
-        return f"Failed to check for package updates:\n\n{result.strip()}"
-    return f"PACKAGE UPDATE CHECK:\n\n{result.strip()}"
 
 
 @mcp.tool(name="download_system_package_update", annotations=annotate(WRITE_IDEMPOTENT, "Download System Package Update"))
 async def mikrotik_download_system_package_update(ctx: Context, device: Optional[str] = None) -> str:
-    """Downloads available RouterOS update packages to flash without rebooting."""
+    """Downloads available RouterOS update packages to flash without rebooting.
+
+    Notes:
+        The router installs what was downloaded at its next reboot, whatever the
+        reason for it. `/system package update cancel` on the device discards it.
+    """
     await ctx.info("Downloading RouterOS package update")
-    result = await execute_mikrotik_command(
-        "/system package update download", ctx, device=device,
+    return await _package_update_action(
+        ctx, "/system package update download",
+        "PACKAGE UPDATE DOWNLOAD", "download package update", device,
     )
-    if not result or not result.strip():
-        return "Failed to download package update: no output returned."
-    if "error:" in result.lower() or "failure" in result.lower() or "not enough permissions" in result.lower():
-        return f"Failed to download package update:\n\n{result.strip()}"
-    return f"PACKAGE UPDATE DOWNLOAD:\n\n{result.strip()}"

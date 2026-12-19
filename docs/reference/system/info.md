@@ -83,6 +83,7 @@ has never checked or cannot reach the update server.
 
 Contacts MikroTik's update server to check for newer RouterOS packages.
 Runs `/system package update check-for-updates`.
+The answer is the update status the router stores afterwards (`installed-version`, `latest-version`, `status`).
 
 - Example:
   ```
@@ -93,6 +94,10 @@ Runs `/system package update check-for-updates`.
 
 Downloads available RouterOS update packages to flash without rebooting.
 Runs `/system package update download`.
+
+The router installs the downloaded packages at its next reboot, whatever the reason for it.
+`/system package update cancel` on the device discards them. The answer is the update status
+the router stores afterwards; a download without an internet connection is reported as failed.
 
 - Example:
   ```
