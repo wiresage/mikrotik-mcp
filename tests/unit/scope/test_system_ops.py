@@ -75,13 +75,19 @@ def test_package_update_check_and_download(ctx, monkeypatch):
     monkeypatch.setattr(system, "execute_mikrotik_command", ok, raising=True)
     out = _run(system.mikrotik_check_system_package_update(ctx, device="edge"))
     assert out.startswith("PACKAGE UPDATE CHECK:")
-    assert ok.commands == [("/system package update check-for-updates", "edge")]
+    assert ok.commands == [
+        ("/system package update check-for-updates", "edge"),
+        ("/system package update print", "edge"),  # the status the router ends up with
+    ]
 
     dl = Scripted("installed-version: 7.23.1\nlatest-version: 7.25.2\nstatus: Downloaded, please reboot router to upgrade it")
     monkeypatch.setattr(system, "execute_mikrotik_command", dl, raising=True)
     out = _run(system.mikrotik_download_system_package_update(ctx, device="edge"))
     assert out.startswith("PACKAGE UPDATE DOWNLOAD:")
-    assert dl.commands == [("/system package update download", "edge")]
+    assert dl.commands == [
+        ("/system package update download", "edge"),
+        ("/system package update print", "edge"),
+    ]
 
     err = Scripted("status: ERROR: std failure: timeout (13)")
     monkeypatch.setattr(system, "execute_mikrotik_command", err, raising=True)
@@ -89,6 +95,47 @@ def test_package_update_check_and_download(ctx, monkeypatch):
 
     monkeypatch.setattr(system, "execute_mikrotik_command", Empty(), raising=True)
     assert _run(system.mikrotik_check_system_package_update(ctx)).startswith("Failed to check for package updates:")
+
+
+def test_a_download_that_failed_is_reported_from_the_stored_status(ctx, monkeypatch):
+    """Without an internet connection the download prints progress blocks, no error line, and leaves no status."""
+    from mcp_mikrotik.scope.system import info as system
+
+    class Router:
+        def __init__(self, stored):
+            self.stored, self.commands = stored, []
+
+        async def __call__(self, command: str, _ctx, device=None) -> str:
+            self.commands.append(command)
+            if command.endswith("download"):
+                return "status: finding out latest version...\n\ninstalled-version: 7.25.3"
+            return self.stored
+
+    router = Router("channel: stable\ninstalled-version: 7.25.3")
+    monkeypatch.setattr(system, "execute_mikrotik_command", router, raising=True)
+    out = _run(system.mikrotik_download_system_package_update(ctx))
+    assert out.startswith("Failed to download package update: the router reported no status")
+    assert router.commands == ["/system package update download", "/system package update print"]
+
+    router = Router("installed-version: 7.25.3\n status: ERROR: no internet connection")
+    monkeypatch.setattr(system, "execute_mikrotik_command", router, raising=True)
+    out = _run(system.mikrotik_check_system_package_update(ctx))
+    assert out.startswith("Failed to check for package updates")
+    assert "no internet connection" in out
+
+
+def test_a_good_answer_is_the_stored_status(ctx, monkeypatch):
+    from mcp_mikrotik.scope.system import info as system
+
+    async def router(command, _ctx, device=None):
+        if command.endswith("print"):
+            return "installed-version: 7.24.8\nlatest-version: 7.25.3\nstatus: Downloaded, please reboot router to upgrade it"
+        return "status: Downloaded 17% (3.5MiB)"
+
+    monkeypatch.setattr(system, "execute_mikrotik_command", router, raising=True)
+    out = _run(system.mikrotik_download_system_package_update(ctx))
+    assert out.startswith("PACKAGE UPDATE DOWNLOAD:")
+    assert "Downloaded, please reboot router to upgrade it" in out and "17%" not in out
 
 
 def test_scripts_withhold_source_by_default(ctx, monkeypatch):
