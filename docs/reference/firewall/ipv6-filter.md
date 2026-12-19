@@ -18,6 +18,8 @@ Creates an IPv6 firewall filter rule. Runs `/ipv6 firewall filter add …`.
   - `action` (required): `"accept"`, `"drop"`, `"reject"`, `"jump"`, `"log"`,
     `"passthrough"`, `"return"` or `"tarpit"`
   - `jump_target` (optional): chain to jump to; only used with `action="jump"`
+  - `reject_with` (optional): how a reject answers: `icmp-no-route`, `icmp-admin-prohibited`,
+    `icmp-address-unreachable`, `icmp-port-unreachable` or `tcp-reset`; refused with any action other than `reject`
   - `src_address` / `dst_address` (optional): IPv6 address or prefix
   - `src_port` / `dst_port` (optional): port, list or range
   - `protocol` (optional): e.g. `tcp`, `udp`, `icmpv6`
@@ -79,7 +81,9 @@ Updates an existing rule. Runs `/ipv6 firewall filter set …`.
 
 Takes `rule_id` plus any of the `create_ipv6_filter_rule` fields except
 `place_before` (use `move_ipv6_filter_rule` to change the position). Pass an
-empty string to clear an optional field (e.g. `src_address=""`).
+empty string to clear an optional field (e.g. `src_address=""`), except `reject_with`
+and `jump_target`: change `action` to stop rejecting or jumping. A rule whose action is
+not `reject` does not keep `reject_with`, and the update is reported as failed.
 
 - Example:
   ```

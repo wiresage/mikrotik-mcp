@@ -6,6 +6,11 @@ from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from .._shared.selectors import resolve_item_id, item_count, item_at_position, move_to_position
 
+# What RouterOS 7.24 and 7.25 accept as `reject-with` in /ipv6 firewall filter; anything else is refused.
+RejectWith = Literal[
+    "icmp-no-route", "icmp-admin-prohibited", "icmp-address-unreachable", "icmp-port-unreachable", "tcp-reset",
+]
+
 
 @mcp.tool(name="create_ipv6_filter_rule", annotations=annotate(WRITE, "Create IPv6 Filter Rule"))
 async def mikrotik_create_ipv6_filter_rule(
@@ -13,6 +18,7 @@ async def mikrotik_create_ipv6_filter_rule(
     chain: Literal["input", "forward", "output"],
     action: Literal["accept", "drop", "reject", "jump", "log", "passthrough", "return", "tarpit"],
     jump_target: Optional[str] = None,
+    reject_with: Optional[RejectWith] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -42,8 +48,13 @@ async def mikrotik_create_ipv6_filter_rule(
     Notes:
         protocol: IPv6 uses "icmpv6", not the IPv4 spelling "icmp".
         jump_target: only used with action="jump".
+        reject_with: how a reject answers; only with action="reject".
     """
     await ctx.info(f"Creating IPv6 firewall filter rule: chain={chain}, action={action}")
+
+    # RouterOS accepts reject-with on any action and hides it unless the action is reject.
+    if reject_with and action != "reject":
+        return "Failed to create IPv6 firewall filter rule: reject_with only applies to action='reject'."
 
     has_match = any((
         src_address, dst_address, src_port, dst_port, protocol,
@@ -59,6 +70,9 @@ async def mikrotik_create_ipv6_filter_rule(
         await ctx.warning(f"Creating filter rule with no match conditions - it will match all traffic in chain '{chain}'")
 
     cmd = f"/ipv6 firewall filter add chain={chain} action={action}"
+
+    if reject_with:
+        cmd += f" reject-with={reject_with}"
 
     if jump_target:
         cmd += f' jump-target="{jump_target}"'
@@ -226,6 +240,7 @@ async def mikrotik_update_ipv6_filter_rule(
     chain: Optional[str] = None,
     action: Optional[str] = None,
     jump_target: Optional[str] = None,
+    reject_with: Optional[RejectWith] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -253,6 +268,7 @@ async def mikrotik_update_ipv6_filter_rule(
 
     Notes:
         rule_id: a RouterOS internal id ("*1") or a print position ("0").
+        reject_with: how a reject answers; it cannot be cleared, change action instead.
         Pass "" to clear an optional field (e.g. src_address="").
     """
     await ctx.info(f"Updating IPv6 firewall filter rule: rule_id={rule_id}")
@@ -267,6 +283,7 @@ async def mikrotik_update_ipv6_filter_rule(
         "dst-address-list": dst_address_list,
     }
     bare = {
+        "reject-with": reject_with,
         "src-address": src_address,
         "dst-address": dst_address,
         "src-port": src_port,
@@ -316,6 +333,14 @@ async def mikrotik_update_ipv6_filter_rule(
         return f"IPv6 firewall filter rule with ID '{rule_id}' not found."
     if result.strip():
         return f"Failed to update IPv6 firewall filter rule: {result}"
+
+    if reject_with:
+        # A rule whose action is not reject takes reject-with and hides it, so check that it stuck.
+        kept = await execute_mikrotik_command(
+            f'{menu} print count-only where .id={resolved} reject-with="{reject_with}"', ctx, device=device
+        )
+        if kept.strip() != "1":
+            return "Failed to update IPv6 firewall filter rule: reject_with only applies to rules whose action is reject."
 
     details = await execute_mikrotik_command(
         f'{menu} print detail where .id={resolved}', ctx, device=device
