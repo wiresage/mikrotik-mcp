@@ -52,8 +52,8 @@ async def mikrotik_create_filter_rule(
 
     if action == "jump" and not jump_target:
         return "Failed to create firewall filter rule: jump_target is required when action='jump'."
-    if jump_target and ('"' in jump_target or "\n" in jump_target):
-        return "Failed to create firewall filter rule: jump_target contains invalid characters."
+    if jump_target and action != "jump":
+        return "Failed to create firewall filter rule: jump_target only applies to action='jump'."
 
     has_match = any((
         src_address, dst_address, src_port, dst_port, protocol,
@@ -72,7 +72,7 @@ async def mikrotik_create_filter_rule(
     cmd = f"/ip firewall filter add chain={chain} action={action}"
 
     if jump_target:
-        cmd += f' jump-target="{jump_target}"'
+        cmd += f' jump-target="{ros_quoted(jump_target)}"'
 
     # Add optional parameters
     if src_address:
@@ -266,6 +266,7 @@ async def mikrotik_update_filter_rule(
         connection_state: comma-separated e.g. "established,related"
         limit: RouterOS rate string e.g. "10,5:packet"
         tcp_flags: RouterOS flag expression e.g. "syn,!ack"
+        jump_target: the chain a jump rule goes to; it cannot be cleared, change action instead.
         Pass "" to clear an optional field (e.g. src_address="").
     """
     await ctx.info(f"Updating firewall filter rule: rule_id={rule_id}")
@@ -285,11 +286,12 @@ async def mikrotik_update_filter_rule(
         updates.append(f"action={action}")
     if jump_target is not None:
         if jump_target == "":
-            updates.append("!jump-target")
-        else:
-            if '"' in jump_target or "\n" in jump_target:
-                return "Failed to update firewall filter rule: jump_target contains invalid characters."
-            updates.append(f'jump-target="{jump_target}"')
+            # `!jump-target` is a syntax error on RouterOS 7.24 and 7.25: a jump rule always has a target.
+            return (
+                "Failed to update firewall filter rule: a jump rule cannot be left without a target; "
+                "change action to stop jumping."
+            )
+        updates.append(f'jump-target="{ros_quoted(jump_target)}"')
     if src_address is not None:
         if src_address == "":
             updates.append("!src-address")
