@@ -52,7 +52,7 @@ Everything for one feature lives in one place: a package under `src/mcp_mikrotik
 | `routing` | Routes and routing tables | `routes` |
 | `system` | `/system`: resource information, scheduler and scripts, backups and files | `info`, `scheduler`, `backup` |
 | `users` | `/user` | `users` |
-| `vpn` | VPN protocols other than WireGuard (an `/interface` type, so it lives in `interfaces`) | `ipsec` |
+| `vpn` | VPN protocols other than WireGuard (an `/interface` type, so it lives in `interfaces`), and the PPP accounts they use | `ipsec`, `ppp` |
 
 The rules:
 
