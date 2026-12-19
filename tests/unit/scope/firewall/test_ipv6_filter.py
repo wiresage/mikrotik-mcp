@@ -521,6 +521,32 @@ def test_update_requires_real_content_before_claiming_success(ctx, monkeypatch):
     assert out.startswith("Failed to update IPv6 firewall filter rule:")
 
 
+class _Router6(FakeExecutor):
+    """FakeExecutor that also answers `print detail` with a rule the way RouterOS does."""
+
+    async def __call__(self, command, _ctx, device=None, **_):
+        answer = await super().__call__(command, _ctx, device)
+        return "chain=forward action=reject reject-with=tcp-reset" if "print detail" in command else answer
+
+
+V6_VALUES = {"icmp-no-route", "icmp-admin-prohibited", "icmp-address-unreachable", "icmp-port-unreachable", "tcp-reset"}
+
+
+def _offered_v6(tool_name):
+    """The values a client is told reject_with takes (the tool's JSON schema)."""
+    from mcp_mikrotik.app import mcp
+
+    tool = next(t for t in _run(mcp.list_tools()) if t.name == tool_name)
+    schema = tool.input_schema["properties"]["reject_with"]
+    return {value for part in schema.get("anyOf", [schema]) for value in part.get("enum", [])}
+
+
+def test_ipv6_reject_with_offers_what_routeros_accepts():
+    """Checked on RouterOS 7.24.8 and 7.25.3: these five are accepted, everything else is refused."""
+    assert _offered_v6("create_ipv6_filter_rule") == V6_VALUES
+    assert _offered_v6("update_ipv6_filter_rule") == V6_VALUES
+
+
 def test_create_ipv6_reject_carries_reject_with(ctx, monkeypatch):
     from mcp_mikrotik.scope.firewall import ipv6_filter as m
 
@@ -531,33 +557,37 @@ def test_create_ipv6_reject_carries_reject_with(ctx, monkeypatch):
     assert any("action=reject reject-with=icmp-admin-prohibited" in c for c in fake.commands)
 
 
-def test_create_ipv6_reject_invalid_chars(ctx, monkeypatch):
+def test_create_ipv6_reject_with_needs_a_reject_action(ctx, monkeypatch):
     from mcp_mikrotik.scope.firewall import ipv6_filter as m
 
     fake = FakeExecutor()
     monkeypatch.setattr(m, "execute_mikrotik_command", fake, raising=True)
 
-    res = _run(m.mikrotik_create_ipv6_filter_rule(ctx, chain="forward", action="reject", reject_with='icmp"inject'))
-    assert "contains invalid characters" in res
+    res = _run(m.mikrotik_create_ipv6_filter_rule(ctx, chain="forward", action="accept", reject_with="tcp-reset"))
+    assert "only applies to action='reject'" in res
     assert not fake.commands
 
 
-def test_update_ipv6_reject_with(ctx, monkeypatch):
+def test_update_ipv6_reject_with_is_sent_and_checked(ctx, monkeypatch):
     from mcp_mikrotik.scope.firewall import ipv6_filter as m
 
-    fake = FakeExecutor()
+    fake = _Router6()
     monkeypatch.setattr(m, "execute_mikrotik_command", fake, raising=True)
 
-    _run(m.mikrotik_update_ipv6_filter_rule(ctx, rule_id="*1", action="reject", reject_with="tcp-reset"))
+    out = _run(m.mikrotik_update_ipv6_filter_rule(ctx, rule_id="*1", action="reject", reject_with="tcp-reset"))
+    assert out.startswith("IPv6 firewall filter rule updated successfully")
     assert any("/ipv6 firewall filter set *1" in c and "reject-with=tcp-reset" in c for c in fake.commands)
+    assert any("count-only" in c and 'reject-with="tcp-reset"' in c for c in fake.commands)
 
 
-def test_update_ipv6_reject_with_clear(ctx, monkeypatch):
+def test_update_ipv6_reject_with_on_a_rule_that_does_not_reject_is_not_a_success(ctx, monkeypatch):
     from mcp_mikrotik.scope.firewall import ipv6_filter as m
 
-    fake = FakeExecutor()
-    monkeypatch.setattr(m, "execute_mikrotik_command", fake, raising=True)
+    async def router(command, _ctx, device=None, **_):
+        if "count-only" in command and "reject-with" in command:
+            return "0"
+        return "1" if "count-only" in command else ""
 
-    _run(m.mikrotik_update_ipv6_filter_rule(ctx, rule_id="*1", reject_with=""))
-    assert any("/ipv6 firewall filter set *1" in c and "!reject-with" in c for c in fake.commands)
-
+    monkeypatch.setattr(m, "execute_mikrotik_command", router, raising=True)
+    out = _run(m.mikrotik_update_ipv6_filter_rule(ctx, rule_id="*1", reject_with="tcp-reset"))
+    assert out.startswith("Failed to update IPv6 firewall filter rule: reject_with only applies")
