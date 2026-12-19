@@ -1,165 +1,137 @@
-# PPP and VPN Tunnels
+# PPP and VPN tunnels
 
-Tools for managing PPP, Point-to-Point VPN tunnels (SSTP, OpenVPN, L2TP), VPN user secrets, profiles, and active connections.
+Tools for PPP accounts (`/ppp secret`), the sessions that are connected (`/ppp active`), PPP profiles, and the SSTP, OpenVPN and L2TP
+tunnels that run on them: outgoing client interfaces (`/interface <type>-client`) and the servers (`/interface <type>-server server`).
 
-## Active Sessions (`/ppp active`)
+What to know before using them:
+
+- **Passwords are never shown.** RouterOS does not print them and the tools do not repeat them; with `--sensitive-hiding` the `password`
+  argument is also kept out of the answers. A password you set is checked on the router after the write.
+- **Every write is read back.** The answer says "created", "updated" or "removed" only after the router shows the new state; a refusal is
+  reported with RouterOS's own words, and a name that does not exist is reported as not found, not as a success.
+- **Names are free text.** `user@example.com` and names with spaces are valid RouterOS names, so they are quoted, not filtered.
+- **A secret is unique by name and service**: `alice` for `sstp` and `alice` for `any` are two accounts. `update_ppp_secret` and
+  `remove_ppp_secret` act on one account; when the name is shared and no service is given they change nothing and list the services.
+- **A client is created enabled.** RouterOS itself creates a new client interface disabled, so `create_vpn_client` always sends `disabled`
+  and `disabled=False` (the default) really means enabled, and dialling.
+- **Enabling a server opens its port** (TCP 443 for SSTP, TCP 1194 for OpenVPN, UDP 1701 for L2TP by default).
+
+## Active sessions (`/ppp active`)
 
 ### `list_ppp_active`
-Lists active PPP and VPN sessions with usernames, assigned IPs, remote caller IDs, uptime, and cipher encodings.
+Lists the connected PPP and VPN sessions: user, service, caller id, assigned address, uptime and encoding.
 
 - Parameters:
-  - `service` (optional): Filter by service (`"any"`, `"sstp"`, `"ovpn"`, `"l2tp"`, `"pptp"`, `"pppoe"`)
-  - `name` (optional): Filter by username substring
-  - `device` (optional): Target device
+  - `service` (optional): `any`, `sstp`, `ovpn`, `l2tp`, `pptp` or `pppoe`; `any` (or none) lists every service
+  - `name` (optional): matches the user name (a RouterOS regular expression, so `med` finds `medulin`)
+  - `device` (optional): target device
 
 ### `get_ppp_active`
-Retrieves detailed status, uptime, session ID, and packet/byte counters for a specific active user session.
+Details of the sessions of one user: session id, uptime, encoding and the byte limits.
 
-- Parameters:
-  - `name`: Username of the active session
-  - `device` (optional): Target device
+- Parameters: `name`, `device` (optional)
 
 ### `disconnect_ppp_session`
-Terminates and disconnects an active VPN connection session by username (useful for resetting stale or hung tunnel sessions).
+Ends every session of a user and checks that those sessions are gone. A client that is set to reconnect dials in again by itself, as a
+new session with a new id, so this does not keep a user out. To do that, disable the secret first (`update_ppp_secret(..., disabled=True)`;
+a disabled secret does not end a session that is already up) and then disconnect.
 
-- Parameters:
-  - `name`: Username of the active session to disconnect
-  - `device` (optional): Target device
+- Parameters: `name`, `device` (optional)
 
----
+## Accounts (`/ppp secret`)
 
-## User Accounts (`/ppp secret`)
+### `list_ppp_secrets` and `get_ppp_secret`
+Name, service, profile, addresses, comment, disabled state and last logout. No password.
 
-### `list_ppp_secrets`
-Lists configured VPN accounts and their assigned addresses and service limits. Passwords are automatically withheld.
-
-- Parameters:
-  - `service` (optional): Filter by service (`"any"`, `"sstp"`, `"ovpn"`, `"l2tp"`, `"pptp"`, `"pppoe"`)
-  - `device` (optional): Target device
-
-### `get_ppp_secret`
-Retrieves detailed configuration for a specific VPN account (profile, local/remote address, service).
-
-- Parameters:
-  - `name`: Username
-  - `device` (optional): Target device
+```
+list_ppp_secrets()
+list_ppp_secrets(service="sstp")
+get_ppp_secret(name="alice")        # every account with that name, one per service
+```
 
 ### `create_ppp_secret`
-Creates a new VPN user account with credentials and address properties.
-
 - Parameters:
-  - `name`: Username
-  - `password`: Account password (redacted from logs)
-  - `service` (optional): Allowed service (`"any"`, `"sstp"`, `"ovpn"`, `"l2tp"`, `"pptp"`, `"pppoe"`, default: `"any"`)
-  - `profile` (optional): Associated PPP profile
-  - `local_address` (optional): Tunnel server address
-  - `remote_address` (optional): Tunnel client address
-  - `comment` (optional): Comment
-  - `disabled` (optional): Create in disabled state (default: `False`)
-  - `device` (optional): Target device
+  - `name`, `password`
+  - `service` (optional): `any` (default), `sstp`, `ovpn`, `l2tp`, `pptp` or `pppoe`
+  - `profile` (optional): a PPP profile, see `list_ppp_profiles`
+  - `local_address`, `remote_address` (optional): one IP address each; RouterOS refuses subnets and pool names here
+  - `comment` (optional), `disabled` (optional, default `False`), `device` (optional)
+
+A second account with the same name and service is refused by RouterOS.
 
 ### `update_ppp_secret`
-Updates credentials, assigned addresses, profile, or enabled state of an existing account.
+Changes the fields that are given and checks each of them on the router.
 
 - Parameters:
-  - `name`: Username
-  - `password` (optional): New password
-  - `service` (optional): Service restriction
-  - `profile` (optional): PPP profile
-  - `local_address` (optional): Local IP
-  - `remote_address` (optional): Remote IP
-  - `comment` (optional): Comment
-  - `disabled` (optional): Enabled/disabled state
-  - `device` (optional): Target device
+  - `name`
+  - `current_service` (optional): which account to change when several share the name
+  - `password`, `service` (the new one), `profile`, `local_address`, `remote_address`, `comment`, `disabled` (all optional)
+  - `device` (optional)
+- `local_address=""` and `remote_address=""` remove the address; `comment=""` removes the comment.
+
+```
+update_ppp_secret(name="alice", current_service="sstp", password="a new password", disabled=False)
+```
 
 ### `remove_ppp_secret`
-Removes a configured VPN account.
-
-- Parameters:
-  - `name`: Username to delete
-  - `device` (optional): Target device
+- Parameters: `name`, `service` (optional, needed when the name is shared), `device` (optional)
 
 ### `list_ppp_profiles`
-Lists PPP profiles specifying encryption requirements, DNS servers, rate limits, and bridge assignments.
+Encryption, DNS, rate limit and bridge settings of the PPP profiles. Read-only.
 
-- Parameters:
-  - `device` (optional): Target device
+## Client tunnels (`/interface sstp-client`, `ovpn-client`, `l2tp-client`)
 
----
-
-## Outgoing Client Tunnels (`/interface sstp/ovpn/l2tp-client`)
+`vpn_type` is `sstp` (default), `ovpn` or `l2tp` in all of these. Certificates, ciphers and authentication methods are not exposed.
 
 ### `list_vpn_clients`
-Lists configured outgoing VPN client tunnel interfaces of the specified protocol.
-
-- Parameters:
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `device` (optional): Target device
+- Parameters: `vpn_type`, `device` (optional)
 
 ### `monitor_vpn_client`
-Takes a real-time status snapshot of an outgoing VPN client connection (`status: connected`, `uptime`, `encoding`, `local-address`, `remote-address`).
+One status snapshot: `status` (`connected`, `disconnected`, `disabled`, ...), and when it is up the uptime, encoding, local and remote address.
 
-- Parameters:
-  - `name`: Interface name
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `device` (optional): Target device
+- Parameters: `name`, `vpn_type`, `device` (optional)
 
 ### `create_vpn_client`
-Creates a new outgoing VPN client tunnel interface.
-
 - Parameters:
-  - `name`: Interface name
-  - `connect_to`: Remote VPN gateway host or IP
-  - `user`: Username
-  - `password`: Password
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `port` (optional): Port number
-  - `profile` (optional): Associated PPP profile
-  - `comment` (optional): Comment
-  - `disabled` (optional): Create disabled (default: `False`)
-  - `device` (optional): Target device
+  - `name`, `connect_to` (a host name or an IPv4 or IPv6 address), `user`, `password`
+  - `vpn_type`
+  - `port` (optional, 1 to 65535): SSTP and OpenVPN only. The L2TP client has no port and the tool says so instead of sending it.
+  - `profile`, `comment` (optional)
+  - `disabled` (optional, default `False`): `True` creates the interface without dialling
+  - `device` (optional)
 
 ### `update_vpn_client`
-Updates destination host, port, credentials, or profile of an existing VPN client interface.
+Changes the fields that are given and checks them on the router: `connect_to`, `user`, `password`, `port`, `profile`, `comment` (`""`
+removes it), `disabled`.
 
-- Parameters:
-  - `name`: Interface name
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `connect_to` (optional): New remote gateway
-  - `user` (optional): New username
-  - `password` (optional): New password
-  - `port` (optional): Port number
-  - `profile` (optional): PPP profile
-  - `comment` (optional): Comment
-  - `disabled` (optional): Enabled/disabled state
-  - `device` (optional): Target device
+```
+update_vpn_client(name="to-hq", connect_to="vpn2.example.com", disabled=False)
+```
 
 ### `remove_vpn_client`
-Deletes an outgoing VPN client tunnel interface.
+- Parameters: `name`, `vpn_type`, `device` (optional)
 
-- Parameters:
-  - `name`: Interface name
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `device` (optional): Target device
+## Servers (`/interface sstp-server server`, `ovpn-server server`, `l2tp-server server`)
 
----
-
-## VPN Server Settings (`/interface sstp/ovpn/l2tp-server server`)
+SSTP and L2TP have one settings block each. OpenVPN has a list of named servers on RouterOS 7, none by default; the tools read and change
+a named server but do not add or remove one.
 
 ### `get_vpn_server_settings`
-Inspects listening configuration, enabled state, ciphers, and port of the specified VPN server.
-
-- Parameters:
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `device` (optional): Target device
+- Parameters: `vpn_type`, `name` (optional, OpenVPN only), `device` (optional)
 
 ### `update_vpn_server_settings`
-Enables, disables, or updates port, certificate, and default profile for the VPN server.
+Changes the fields that are given and reads each of them back with `get`.
 
 - Parameters:
-  - `vpn_type`: Protocol type (`"sstp"`, `"ovpn"`, or `"l2tp"`, default: `"sstp"`)
-  - `enabled` (optional): Enable or disable server
-  - `port` (optional): Listening port
-  - `default_profile` (optional): Default profile
-  - `certificate` (optional): TLS certificate name
-  - `device` (optional): Target device
+  - `vpn_type`
+  - `name`: the OpenVPN server to change; required for `ovpn`, refused for the others
+  - `enabled` (optional): enables or disables the server and its listening port
+  - `port` (optional, 1 to 65535): not for L2TP (it listens on UDP 1701)
+  - `default_profile` (optional): the PPP profile for users that do not have their own
+  - `certificate` (optional): the name of a certificate on the router, or `none`; not for L2TP
+  - `device` (optional)
+
+```
+update_vpn_server_settings(vpn_type="sstp", enabled=True, certificate="sstp-server", default_profile="default-encryption")
+update_vpn_server_settings(vpn_type="ovpn", name="ovpn1", enabled=True, port=1195)
+```

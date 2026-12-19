@@ -30,7 +30,7 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 - **[Routing](reference/routing/README.md)** - Route Management
 - **[System](reference/system/README.md)** - [System](reference/system/info.md) · [Scheduler](reference/system/scheduler.md) · [Backup](reference/system/backup.md)
 - **[Users](reference/users/README.md)** - User Management
-- **[VPN](reference/vpn/README.md)** - IPsec VPN Status
+- **[VPN](reference/vpn/README.md)** - [IPsec](reference/vpn/ipsec.md) · [PPP and VPN tunnels](reference/vpn/ppp.md)
 
 ## Examples
 
