@@ -24,6 +24,7 @@ See [Usage Examples](usage-examples.md) for complete examples including:
 - List and Manage Wireless Interfaces
 - Wireless Security
 - Wireless Network Operations
+- CAPsMAN
 - Complete WiFi Network Setup Examples
 - Monitoring and Troubleshooting
 
