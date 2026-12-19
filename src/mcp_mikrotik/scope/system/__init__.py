@@ -4,6 +4,6 @@ from . import (  # noqa: F401
     backup,
     certificates,
     info,
+    ntp,
     scheduler,
 )
-from . import ntp as ntp
