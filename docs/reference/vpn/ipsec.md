@@ -113,4 +113,3 @@ Lists the IPsec proposals (phase 2: encryption, auth, PFS, lifetime). Runs
 
 Compare `lifetime` against the phase 1 lifetime on `/ip ipsec profile`, and
 against whatever the far end proposes.
-- [PPP & VPN](ppp.md)

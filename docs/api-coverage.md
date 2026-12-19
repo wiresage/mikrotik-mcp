@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 198/359 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 146 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 226/392 in-scope commands implemented (58%) · **Partial:** 7 · **Planned:** 151 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -498,6 +498,59 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `remove` — `remove_user_ssh_key`
   - [x] `import` — `set_user_ssh_keys`
 
+## PPP and VPN
+
+- [x] **PPP secrets** (`/ppp/secret`)
+  - A secret is unique by name and service, so the tools ask for the service when a name is shared by two accounts. Passwords are never returned.
+  - [x] `add` — `create_ppp_secret`
+  - [x] `print` — `list_ppp_secrets`, `get_ppp_secret`
+  - [x] `set` — `update_ppp_secret`
+  - [x] `remove` — `remove_ppp_secret`
+- [x] **Active PPP sessions** (`/ppp/active`)
+  - [x] `print` — `list_ppp_active`, `get_ppp_active`
+  - [x] `remove` — `disconnect_ppp_session`
+- [ ] **PPP profiles** (`/ppp/profile`)
+  - Read-only view; profiles are not created or changed.
+  - [ ] `add` — not implemented
+  - [x] `print` — `list_ppp_profiles`
+  - [ ] `set` — not implemented
+  - [ ] `remove` — not implemented
+- [x] **SSTP client** (`/interface/sstp-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **OpenVPN client** (`/interface/ovpn-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **L2TP client** (`/interface/l2tp-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled. The L2TP client has no port setting.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **SSTP server** (`/interface/sstp-server/server`)
+  - One settings block. Enabling it opens a listening port.
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+- [ ] **OpenVPN servers** (`/interface/ovpn-server/server`)
+  - On RouterOS 7 a list of named servers, none by default. The tools read and change a named server; adding and removing servers is not exposed.
+  - [ ] `add` — not implemented
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+  - [ ] `remove` — not implemented
+- [x] **L2TP server** (`/interface/l2tp-server/server`)
+  - One settings block with no port or certificate setting (it listens on UDP 1701). Enabling it opens that port.
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+
 ## System
 
 - [x] **System resource** (`/system/resource`)
@@ -636,22 +689,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `create_ppp_secret` — command — Manages /ppp and VPN entries.
-- [x] `create_vpn_client` — command — Manages /ppp and VPN entries.
-- [x] `disconnect_ppp_session` — command — Manages /ppp and VPN entries.
-- [x] `get_ppp_active` — command — Manages /ppp and VPN entries.
-- [x] `get_ppp_secret` — command — Manages /ppp and VPN entries.
-- [x] `get_vpn_server_settings` — command — Manages /ppp and VPN entries.
-- [x] `list_ppp_active` — command — Manages /ppp and VPN entries.
-- [x] `list_ppp_profiles` — command — Manages /ppp and VPN entries.
-- [x] `list_ppp_secrets` — command — Manages /ppp and VPN entries.
-- [x] `list_vpn_clients` — command — Manages /ppp and VPN entries.
-- [x] `monitor_vpn_client` — command — Manages /ppp and VPN entries.
-- [x] `remove_ppp_secret` — command — Manages /ppp and VPN entries.
-- [x] `remove_vpn_client` — command — Manages /ppp and VPN entries.
-- [x] `update_ppp_secret` — command — Manages /ppp and VPN entries.
-- [x] `update_vpn_client` — command — Manages /ppp and VPN entries.
-- [x] `update_vpn_server_settings` — command — Manages /ppp and VPN entries.
 
 ## Excluded / out of scope
 
@@ -679,7 +716,6 @@ These tools do not map to a single RouterOS menu command.
 | `/interface/vxlan` | VXLAN is out of scope. |
 | `/interface/pppoe-client` | PPPoE client configuration is out of scope. |
 | `/interface/lte` | LTE configuration is out of scope. |
-| `/ppp` | PPP/PPPoE server management is out of scope. |
 | `/radius` | RADIUS client management is out of scope. |
 | `/user-manager` | User Manager is out of scope. |
 | `/ip/cloud` | MikroTik cloud services are out of scope. |
@@ -722,20 +758,14 @@ These tools do not map to a single RouterOS menu command.
 | `/interface/gre6` | GRE6 tunnels are out of scope. |
 | `/interface/ipip` | IPIP tunnels are out of scope. |
 | `/interface/ipipv6` | IPIPv6 tunnels are out of scope. |
-| `/interface/l2tp-client` | L2TP client configuration is out of scope. |
 | `/interface/l2tp-ether` | L2TP Ether interfaces are out of scope. |
-| `/interface/l2tp-server` | L2TP server configuration is out of scope. |
 | `/interface/mesh` | Mesh wireless configuration is out of scope. |
-| `/interface/ovpn-client` | OpenVPN client configuration is out of scope. |
-| `/interface/ovpn-server` | OpenVPN server configuration is out of scope. |
 | `/interface/ppp-client` | PPP client configuration is out of scope. |
 | `/interface/ppp-server` | PPP server configuration is out of scope. |
 | `/interface/pppoe-server` | PPPoE server configuration is out of scope. |
 | `/interface/pptp-client` | PPTP client configuration is out of scope. |
 | `/interface/pptp-server` | PPTP server configuration is out of scope. |
 | `/interface/pwr-line` | Power-line interfaces are out of scope. |
-| `/interface/sstp-client` | SSTP client configuration is out of scope. |
-| `/interface/sstp-server` | SSTP server configuration is out of scope. |
 | `/interface/vpls` | VPLS is out of scope. |
 | `/interface/w60g` | 60 GHz wireless interfaces are out of scope. |
 | `/interface/xfrm` | XFRM interfaces are out of scope. |
