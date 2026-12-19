@@ -5,6 +5,7 @@ Creates a firewall filter rule on MikroTik device.
 - Parameters:
   - `chain` (required): Chain type ("input", "forward", "output")
   - `action` (required): Action type
+  - `jump_target` (optional): Chain to jump to; required with `action="jump"`, refused with any other action
   - `src_address` (optional): Source address
   - `dst_address` (optional): Destination address
   - `src_port` (optional): Source port
@@ -61,6 +62,7 @@ Updates an existing firewall filter rule.
 - Parameters:
   - `rule_id` (required): Rule ID
   - All parameters from `create_filter_rule` except `place_before` (optional); use `move_filter_rule` to change the position
+  - `jump_target` cannot be cleared (a jump rule always has a target): change `action` to stop jumping
 - Example:
   ```
   update_filter_rule(rule_id="*1", comment="Updated rule")
