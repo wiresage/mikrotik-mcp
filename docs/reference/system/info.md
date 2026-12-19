@@ -78,3 +78,28 @@ Runs `/system package update print`.
 This reads the stored result of the last check; it does not contact
 MikroTik. `latest-version` can therefore be stale or empty on a device that
 has never checked or cannot reach the update server.
+
+## `check_system_package_update`
+
+Contacts MikroTik's update server to check for newer RouterOS packages.
+Runs `/system package update check-for-updates`.
+The answer is the update status the router stores afterwards (`installed-version`, `latest-version`, `status`).
+
+- Example:
+  ```
+  check_system_package_update()
+  ```
+
+## `download_system_package_update`
+
+Downloads available RouterOS update packages to flash without rebooting.
+Runs `/system package update download`.
+
+The router installs the downloaded packages at its next reboot, whatever the reason for it.
+`/system package update cancel` on the device discards them. The answer is the update status
+the router stores afterwards; a download without an internet connection is reported as failed.
+
+- Example:
+  ```
+  download_system_package_update()
+  ```
