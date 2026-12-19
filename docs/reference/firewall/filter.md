@@ -6,6 +6,9 @@ Creates a firewall filter rule on MikroTik device.
   - `chain` (required): Chain type ("input", "forward", "output")
   - `action` (required): Action type
   - `jump_target` (optional): Chain to jump to; required with `action="jump"`, refused with any other action
+  - `reject_with` (optional): How a reject answers: `icmp-network-unreachable`, `icmp-host-unreachable`,
+    `icmp-port-unreachable`, `icmp-protocol-unreachable`, `icmp-net-prohibited`, `icmp-host-prohibited`,
+    `icmp-admin-prohibited` or `tcp-reset`; refused with any action other than `reject`
   - `src_address` (optional): Source address
   - `dst_address` (optional): Destination address
   - `src_port` (optional): Source port
@@ -63,6 +66,7 @@ Updates an existing firewall filter rule.
   - `rule_id` (required): Rule ID
   - All parameters from `create_filter_rule` except `place_before` (optional); use `move_filter_rule` to change the position
   - `jump_target` cannot be cleared (a jump rule always has a target): change `action` to stop jumping
+  - `reject_with` cannot be cleared: change `action` to stop rejecting. A rule whose action is not `reject` does not keep it, and the update is reported as failed
 - Example:
   ```
   update_filter_rule(rule_id="*1", comment="Updated rule")
