@@ -70,6 +70,7 @@ area with a single module the `README.md` is the page itself. See
 - **[Scheduler](system/scheduler.md)** - Scheduled Tasks and Scripts
 - **[Backup](system/backup.md)** - Backup and Export Management
 - **[Certificates](system/certificates.md)** - Certificates, ACME and CRL
+- **[NTP & Clock](system/ntp.md)** - NTP Client and Server, Time Zone
 
 ### [Users](users/README.md)
 
