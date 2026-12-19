@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 198/359 in-scope commands implemented (55%) · **Partial:** 7 · **Planned:** 146 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 206/366 in-scope commands implemented (56%) · **Partial:** 7 · **Planned:** 145 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -510,6 +510,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
 - [x] **System clock** (`/system/clock`)
   - [x] `print` — `get_system_clock`
+  - [x] `set` — `update_system_clock`
 - [ ] **Manual clock settings** (`/system/clock/manual`)
   - Not implemented. Manual GMT offset and daylight-saving settings are not exposed.
   - [ ] `print` — not implemented
@@ -557,10 +558,18 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `print` — not implemented
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
-- [ ] **NTP** (`/system/ntp`)
-  - Not implemented. The manual documents client and server as separate pages.
-  - [ ] `print` — not implemented
+- [x] **NTP client** (`/system/ntp/client`)
+  - The upstream servers are managed under /system/ntp/client/servers, not through the servers argument of set.
+  - [x] `print` — `get_ntp_status`, `get_ntp_client_settings`, `check_clock_sync`
+  - [x] `set` — `update_ntp_client`
+- [ ] **NTP client servers** (`/system/ntp/client/servers`)
+  - [x] `add` — `add_ntp_server`
+  - [x] `print` — `get_ntp_client_settings`
   - [ ] `set` — not implemented
+  - [x] `remove` — `remove_ntp_server`
+- [x] **NTP server** (`/system/ntp/server`)
+  - [x] `print` — `get_ntp_server_settings`
+  - [x] `set` — `update_ntp_server`
 - [ ] **System note** (`/system/note`)
   - Not implemented.
   - [ ] `print` — not implemented
@@ -636,15 +645,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `get_ntp_status` — command — Reads /system/ntp/client status and /system/clock.
-- [x] `get_ntp_client_settings` — command — Reads /system/ntp/client settings.
-- [x] `update_ntp_client` — command — Configures /system/ntp/client settings.
-- [x] `add_ntp_server` — command — Adds an NTP server to /system/ntp/client/servers.
-- [x] `remove_ntp_server` — command — Removes an NTP server from /system/ntp/client/servers.
-- [x] `get_ntp_server_settings` — command — Reads /system/ntp/server settings.
-- [x] `update_ntp_server` — command — Configures /system/ntp/server settings.
-- [x] `update_system_clock` — command — Configures /system/clock.
-- [x] `check_clock_sync` — command — Triggers NTP/clock synchronization.
 
 ## Excluded / out of scope
 

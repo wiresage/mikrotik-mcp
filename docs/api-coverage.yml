@@ -146,7 +146,9 @@ sections:
       - /certificate/crl
       - /system/identity
       - /system/logging
-      - /system/ntp
+      - /system/ntp/client
+      - /system/ntp/client/servers
+      - /system/ntp/server
       - /system/note
       - /system/resource/cpu
       - /system/resource/hardware
@@ -1942,6 +1944,11 @@ menus:
         status: implemented
         tools: [get_system_clock]
         accepted_gaps: [date, time, time-zone-autodetect, time-zone-name]
+      set:
+        status: implemented
+        tools: [update_system_clock]
+        params: [time-zone-name, time-zone-autodetect]
+        accepted_gaps: [date, time]
 
   /system/clock/manual:
     title: Manual clock settings
@@ -2114,16 +2121,51 @@ menus:
       remove:
         status: planned
 
-  /system/ntp:
-    title: NTP
+  /system/ntp/client:
+    title: NTP client
     section: System
-    notes: Not implemented. The manual documents client and server as separate pages.
-    manual_paths: [/system/ntp/client, /system/ntp/server]
+    notes: The upstream servers are managed under /system/ntp/client/servers, not through the servers argument of set.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [get_ntp_status, get_ntp_client_settings, check_clock_sync]
+      set:
+        status: implemented
+        tools: [update_ntp_client]
+        params: [enabled, mode, vrf]
+        accepted_gaps: [servers]
+
+  /system/ntp/client/servers:
+    title: NTP client servers
+    section: System
+    commands:
+      add:
+        status: implemented
+        tools: [add_ntp_server]
+        params: [address, iburst, min-poll, max-poll]
+        accepted_gaps: [auth-key, comment, copy-from, disabled]
+      print:
+        status: implemented
+        tools: [get_ntp_client_settings]
       set:
         status: planned
+      remove:
+        status: implemented
+        tools: [remove_ntp_server]
+        params: [numbers]
+
+  /system/ntp/server:
+    title: NTP server
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [get_ntp_server_settings]
+      set:
+        status: implemented
+        tools: [update_ntp_server]
+        params: [enabled, broadcast, multicast, manycast, use-local-clock, local-clock-stratum]
+        accepted_gaps: [auth-key, broadcast-addresses, vrf]
 
   /system/note:
     title: System note
@@ -2858,34 +2900,6 @@ server_tools:
   monitor_wireless_interface:
     kind: command
     note: Monitors real-time wireless interface status.
-
-  get_ntp_status:
-    kind: command
-    note: Reads /system/ntp/client status and /system/clock.
-  get_ntp_client_settings:
-    kind: command
-    note: Reads /system/ntp/client settings.
-  update_ntp_client:
-    kind: command
-    note: Configures /system/ntp/client settings.
-  add_ntp_server:
-    kind: command
-    note: Adds an NTP server to /system/ntp/client/servers.
-  remove_ntp_server:
-    kind: command
-    note: Removes an NTP server from /system/ntp/client/servers.
-  get_ntp_server_settings:
-    kind: command
-    note: Reads /system/ntp/server settings.
-  update_ntp_server:
-    kind: command
-    note: Configures /system/ntp/server settings.
-  update_system_clock:
-    kind: command
-    note: Configures /system/clock.
-  check_clock_sync:
-    kind: command
-    note: Triggers NTP/clock synchronization.
 excluded:
   - menu: /container
     reason: Container management is out of scope.

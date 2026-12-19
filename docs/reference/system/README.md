@@ -1,6 +1,6 @@
 # System
 
-`/system`: resource information, the scheduler and scripts, and backups, exports and files. Also `/certificate`.
+`/system`: resource information, the scheduler and scripts, backups, exports and files, NTP and the time zone. Also `/certificate`.
 Source: [`src/mcp_mikrotik/scope/system/`](../../../src/mcp_mikrotik/scope/system/).
 
 | Module | What it covers | Reference |
@@ -9,4 +9,4 @@ Source: [`src/mcp_mikrotik/scope/system/`](../../../src/mcp_mikrotik/scope/syste
 | `scheduler` | Scheduler entries and scripts (read-only) | [Scheduler](scheduler.md) |
 | `backup` | Backups, exports, import and file transfer | [Backup](backup.md) |
 | `certificates` | Certificates, ACME, CRL and certificate settings | [Certificates](certificates.md) |
-| `ntp` | NTP client/server and system clock synchronization | [NTP & Clock](ntp.md) |
+| `ntp` | NTP client and server, clock health check and time zone | [NTP & Clock](ntp.md) |
