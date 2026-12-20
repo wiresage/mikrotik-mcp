@@ -3,7 +3,7 @@ id: 01-history/decisions
 title: Decision log
 summary: The design and process decisions behind the current code, with dates, reasons and the PRs that carry them.
 tags: [history, decisions, architecture, process]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: ["#47", "#56", "#59", "#85", "#88", "#162", "#180", "#192", "#197", "#224", "#245", "#248", "#249", "#259", "#265"]
 ---
 
@@ -132,3 +132,53 @@ no tool takes or prints a Wi-Fi passphrase.
 A curated "Used by" list was replaced by a PyPI monthly downloads badge. The presentations moved into a
 badge. The API coverage chart must be a native Mermaid chart generated from the manifest and guarded by
 `--check`; a designed SVG image was rejected (#267, open).
+
+### 2026-12-13: the contract test judges every write tool, and a repeated refusal is not a success (#272, #273)
+The test of #245 only retried a tool when its refusal contained the words "No updates specified", so
+tools that answered another way were never reached (#207 slipped through that way). It now calls every
+write tool, and a success claim that merely repeats the router's refusal text is no longer excused.
+
+### 2026-12-13: when asked, the maintainer fixes a contributor's PR on the contributor's branch
+For the stacked series of one outside contributor (#206 to #212, #218, #221, #263) each PR was reviewed live on both
+lab RouterOS releases, then fixed on the contributor's own branch with their commits kept, rebased onto `master`
+(`--force-with-lease`, pinned to the head that was reviewed) and given a "Maintainer changes" section in the PR
+body. The owner merges.
+
+### 2026-12-13: names are quoted, not filtered (#206, #209)
+Allow-list regexes for interface and account names refused names RouterOS allows (spaces, `@`, brackets,
+accented letters) and, in #206, started refusing them in `enable_interface` and `disable_interface` too. Names
+go through `ros_quoted`; a selector is an exact `[find name=...]`, because `interface="x"` accepts a unique prefix.
+
+### 2026-12-13: connection tracking removes exactly what was named (#207)
+One IPv4 address matches exactly and `a.b.c.d/nn` uses `in`; anything else is refused. Removal needs an address
+or a port (`protocol` only narrows), removes entry by entry and checks they are gone. The settings tool is
+`DANGEROUS` because `enabled=no` stops NAT, and `max_entries` was dropped because RouterOS makes it read-only.
+
+### 2026-12-13: certificates (#210)
+ACME takes `domain_names`, `name` and `directory_url` (the real RouterOS arguments), not `domain` and `email`.
+Expiry comes from the router's own `expired` flag and a `days` window. Import is `DANGEROUS`. ACME is tested against
+a local fake server, never against Let's Encrypt.
+
+### 2026-12-13: the lab moved to Ubuntu, one network per router, ports on localhost
+The maintainer's workstation moved to Ubuntu. The lab compose is a local copy of the repository's with one network
+per router (the repository compose still has two until #256 merges) and every published port bound to localhost only.
+The admin password is set and kept outside the repository.
+
+### 2026-12-19: enumerations are `Literal`, a name is quoted, a property RouterOS hides is refused (#218, #221)
+`reject_with` is a `Literal` of exactly the values RouterOS 7.24 and 7.25 accept (eight for IPv4, five for IPv6)
+instead of free text behind a character blacklist. `jump_target` goes through `ros_quoted`. RouterOS accepts
+`jump-target` and `reject-with` on a rule whose action does not use them and hides them, so a create with one is
+refused and an update is read back. `!jump-target` and `!reject-with` are syntax errors, so "clear" is refused
+too: a rule stops jumping or rejecting by changing its action.
+
+### 2026-12-20: PPP and VPN (#209)
+Every write is read back; a secret is identified by name and service (`current_service` / `service` when a name
+is shared); new VPN clients are created enabled, as the tool's docs always said, although RouterOS itself creates
+them disabled; passwords are redacted in the typed and the escaped form; OpenVPN servers are addressed by name
+(RouterOS 7 has a list of them); the tools read and change them but do not create them. The create tools are `WRITE`,
+not `WRITE_IDEMPOTENT`.
+
+### 2026-12-20: an unreadable router is a failure, not a verdict (#212)
+The NTP tools called an unreachable or unknown router "disabled" or "no servers configured". They now say
+"Failed to read ...". Settings are confirmed by comparing the printed value exactly; a setting the print does not
+show cannot be confirmed, so it does not pass.

@@ -3,8 +3,8 @@ id: 04-lab-and-health-check/lab
 title: The RouterOS lab
 summary: The two RouterOS containers used for live tests, how to keep them on current releases, and the failure modes met so far.
 tags: [lab, routeros, testing, operations]
-as_of: 2026-11-30
-sources: ["routeros-docker/", AGENTS.md, "#143", "#175", "#198", "#202", "#256"]
+as_of: 2026-12-20
+sources: ["routeros-docker/", AGENTS.md, "#143", "#175", "#198", "#202", "#256", "#271"]
 ---
 
 # The RouterOS lab
@@ -19,12 +19,28 @@ inventory file outside the repository. Never copy that file or its contents anyw
 
 On the maintainer's workstation the routers follow two RouterOS channels:
 
-| Router | Channel | Version on 2026-11-30 | Image |
+| Router | Channel | Version on 2026-12-20 | Image |
 |---|---|---|---|
-| RouterA | stable | 7.25.2 | built locally: `docker build --build-arg ROUTEROS_VERSION=7.25.2 -t local/docker-routeros:7.25.2 https://github.com/EvilFreelancer/docker-routeros.git#master` |
-| RouterB | long-term | 7.24.7 | Docker Hub `evilfreelancer/docker-routeros:latest` |
+| RouterA | stable | 7.25.3 | built locally: `docker build --build-arg ROUTEROS_VERSION=7.25.3 -t local/docker-routeros:7.25.3 https://github.com/EvilFreelancer/docker-routeros.git#master` |
+| RouterB | long-term | 7.24.8 | Docker Hub `evilfreelancer/docker-routeros:latest` |
 
-A CHR has no radios and no PoE, so those features are only tested for clean "not supported" answers.
+A CHR has no radios and no PoE, so those features are only tested for clean "not supported" answers. (A PoE
+read on a CHR answers "bad command name poe"; that was a real bug in v0.34.0, #271.)
+
+## Since 2026-12-13: the lab runs on Ubuntu
+
+The maintainer's workstation changed from Windows to Ubuntu on 2026-12-13, and the lab was rebuilt there
+(`~/projects/mikrotik-mcp/lab/`, outside the repository clone):
+
+- The compose file is the repository's with **one network per router** (the change of #256, which is still open)
+  and **every published port bound to localhost**. SSH is on 2222 (RouterA) and 2223 (RouterB), WinBox on 8291
+  and 8292.
+- The admin password is set on both routers and kept in `inventory.yml` (mode 600) next to the compose file.
+  It is never copied into a repository, a note or a chat.
+- `docker compose up -d` is healthy in under a minute on this machine (it was two minutes).
+- The Docker Hub image `latest` followed the long-term channel to 7.24.8; stable (7.25.3) was built locally.
+- Because the repository's own compose still has two networks, a contributor who starts the repository lab on a
+  fresh 7.25 disk can meet the SSH failure below until #256 merges.
 
 ## Keeping it current
 

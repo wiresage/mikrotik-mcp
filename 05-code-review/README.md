@@ -3,7 +3,7 @@ id: 05-code-review/README
 title: How pull requests are reviewed here
 summary: The review process used on wiresage/mikrotik-mcp, what counts as critical, and how findings and verdicts are delivered.
 tags: [code-review, process]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: ["#127", "#139", "#156", "#188", "#192", "#245", "#257", "#264"]
 ---
 
@@ -62,4 +62,11 @@ Not critical, so it goes to the owner in chat rather than to the PR: wording, st
 - Record the verdict, the evidence and the follow-ups in this memory ([pr-history.md](pr-history.md),
   [../08-open-threads/open-threads.md](../08-open-threads/open-threads.md)).
 - If a fix PR is merged without a suggested critical fix, the bug is now on `master`: open the fix as a
-  maintainer PR and say so to the owner (this happened with #264).
+  maintainer PR and say so to the owner (this happened with #264 and was fixed by #271).
+- **When the owner asks to make a contributor's PR mergeable**, work on the contributor's own branch: rebase it onto
+  `master` (keep their commits and authorship, use `--force-with-lease` pinned to the head you reviewed), fix what the
+  live checks found in new commits on top, and add a "Maintainer changes" section to the PR body that says what was
+  fixed, what was verified (unit tests and live checks with their counts) and the old head, so the author can reset
+  their local branch. Re-check the author's branch head and comments right before every push. The owner merges. The
+  December 2026 series (#206 to #212, #218, #221, #263) was handled this way, one PR at a time, in an order that
+  leaves the fewest conflicts; after each merge the next PR is rebased and its generated coverage file regenerated.

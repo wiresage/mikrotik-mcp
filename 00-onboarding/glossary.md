@@ -3,7 +3,7 @@ id: 00-onboarding/glossary
 title: Glossary
 summary: Terms used across this memory, the repository and the health-check kit.
 tags: [onboarding, glossary]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [AGENTS.md, "#192", "#245", this branch]
 ---
 
@@ -45,13 +45,13 @@ still break `master`. The cure is a *test-merge*: merge the PR onto current `mas
 worktree and run the whole suite.
 
 **Lab / RouterA / RouterB.** Two RouterOS CHR (Cloud Hosted Router) containers used for live tests.
-RouterA runs the current *stable* release, RouterB the *long-term* release (7.25.2 and 7.24.7 on
-2026-11-30). See [../04-lab-and-health-check/lab.md](../04-lab-and-health-check/lab.md).
+RouterA runs the current *stable* release, RouterB the *long-term* release (7.25.3 and 7.24.8 on
+2026-12-20). See [../04-lab-and-health-check/lab.md](../04-lab-and-health-check/lab.md).
 
 **RouterOS channels.** MikroTik publishes long-term, stable, testing and development (beta) releases.
 Docker Hub's `evilfreelancer/docker-routeros:latest` follows long-term only.
 
-**Health-check kit.** Scripts on the maintainer's workstation (not in the repository) that drive the
+**Health-check kit.** Scripts on the maintainer's Ubuntu workstation (not in the repository) that drive the
 real server over stdio against the lab and judge each answer against the router. See
 [../04-lab-and-health-check/health-check-kit.md](../04-lab-and-health-check/health-check-kit.md).
 

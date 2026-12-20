@@ -3,13 +3,13 @@ id: 01-history/releases
 title: Release milestones
 summary: Which release shipped which milestone, and the release incidents worth remembering.
 tags: [history, release]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: ["gh release list", "git tag --contains", "#60", "#62", "#103", "#162", "#180"]
 ---
 
 # Release milestones
 
-100 releases between v0.1.8 (2025-05-27) and v0.34.0 (2026-11-29). How a merge becomes a release is in
+109 releases between v0.1.8 (2025-05-27) and v0.40.0 (2026-12-20). How a merge becomes a release is in
 [../02-codebase/release-pipeline.md](../02-codebase/release-pipeline.md).
 
 | Release | Date | What it first shipped |
@@ -39,8 +39,19 @@ sources: ["gh release list", "git tag --contains", "#60", "#62", "#103", "#162",
 | v0.32.0 | 2026-11-28 | RouterOS 7 Wi-Fi tools fixed (#259) |
 | v0.33.0 | 2026-11-29 | CAPsMAN tools (#265) |
 | v0.34.0 | 2026-11-29 | `list_bridges`, `update_bridge` (#264) |
+| v0.34.1 | 2026-12-13 | Three tools found broken by the v0.34.0 health check (#271) |
+| v0.35.0 | 2026-12-13 | Interface traffic monitoring and statistics (#206) |
+| v0.36.0 | 2026-12-13 | Connection tracking (#207); also carries the contract-test change #272 |
+| v0.37.0 | 2026-12-13 | Certificates, ACME and CRLs (#210) |
+| v0.37.1 | 2026-12-19 | `jump_target` on IPv4 filter and NAT rules (#218); also carries the tests-only #273 |
+| v0.37.2 | 2026-12-20 | `reject_with` on filter rules (#221) |
+| v0.38.0 | 2026-12-20 | Package update check and download (#263) |
+| v0.39.0 | 2026-12-20 | NTP client, server and clock (#212) |
+| v0.40.0 | 2026-12-20 | PPP secrets, sessions and VPN client/server tools (#209) |
 
 A stray tag literally named `v` exists from an early pipeline run; ignore it when mapping commits to releases.
+
+Tests-only PRs (#272, #273) do not release; the first tag that contains them is the next release.
 
 ## Incidents worth remembering
 

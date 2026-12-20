@@ -3,7 +3,7 @@ id: 02-codebase/architecture
 title: Architecture
 summary: How a tool call travels from the MCP client to a router and back, and what each module of src/mcp_mikrotik does.
 tags: [codebase, architecture, onboarding, code-review]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [AGENTS.md, "src/mcp_mikrotik/*.py", "#56", "#88", "#145", "#156", "#159", "#160", "#172", "#224", "#249"]
 ---
 
@@ -64,7 +64,8 @@ the tool interprets the text: any output from a write is a refusal (_shared/resu
   [../01-history/decisions.md](../01-history/decisions.md).
 - **The catalogue is a cost.** Docstrings and schemas of all tools go to the model with every request:
   about 267 KB, roughly 67,000 tokens, measured after #265 (253 tools), and about 103 KB with
-  `--read-only`. Keep docstrings short. `scripts/catalogue_size.py` (from #256, open) measures it.
+  `--read-only`. It has grown with the 49 tools added since (302 tools, 137 read-only on 2026-12-20) and has not
+  been measured again. Keep docstrings short. `scripts/catalogue_size.py` (from #256, open) measures it.
 - **Transports.** stdio is the default. sse and streamable-http serve `GET /health` (liveness only) and
   need the Host/Origin allowlist behind proxies or Docker. The HTTP transports have no caller
   authentication of their own; `SECURITY.md` says so. Use the IP allowlist or a proxy.

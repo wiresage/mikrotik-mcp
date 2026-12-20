@@ -1,10 +1,10 @@
 ---
 id: 05-code-review/defect-patterns
 title: Recurring defect patterns
-summary: The bug classes that have recurred in this repository, with examples, how each was caught and how to spot it in review.
+summary: The 23 bug classes that have recurred in this repository, with examples, how each was caught and how to spot it in review.
 tags: [code-review, defects, history, routeros, security]
-as_of: 2026-11-30
-sources: ["#127", "#128", "#145", "#155", "#156", "#162", "#169", "#178", "#180", "#182", "#192", "#196", "#197", "#217", "#224", "#227", "#229", "#245", "#255", "#257", "#264"]
+as_of: 2026-12-20
+sources: ["#206", "#207", "#209", "#210", "#212", "#218", "#221", "#263", "#127", "#128", "#145", "#155", "#156", "#162", "#169", "#178", "#180", "#182", "#192", "#196", "#197", "#217", "#224", "#227", "#229", "#245", "#255", "#257", "#264"]
 ---
 
 # Recurring defect patterns
@@ -119,3 +119,53 @@ look for in a diff.
 - **Examples:** escaped passwords logged although the raw form was redacted (#156); IPsec keys in SA
   output (#190); scheduler `on-event` holding tokens (#168 review).
 - **Cue:** a new parameter named password, key, secret or passphrase without `redact=`.
+
+## 16. A clear, remove or reset path that RouterOS does not have
+
+- **Examples:** "pass an empty string to clear `jump_target`" and "`reject_with=''` clears it" sent `!jump-target` /
+  `!reject-with`, which are syntax errors on 7.24 and 7.25 (#218, #221).
+- **Cue:** a docstring promising that an empty value clears something. Run the clear path on both routers.
+
+## 17. A property RouterOS stores and hides
+
+- **Examples:** `jump-target` on an `accept` rule and `reject-with` on a `drop` rule are accepted and never printed,
+  so the tool said "created" with a value that is not there (#218, #221).
+- **Cue:** an optional property that only some actions use. Refuse the combination on create; read an update back.
+
+## 18. A name filter, or a name that is not unique
+
+- **Examples:** allow-list regexes that refused `user@example.com`, names with spaces and accented letters (#206, #209);
+  `interface="x"` matching a unique prefix and answering for another interface (#206); a PPP secret identified by name
+  only, so `set [find name=x]` edited two services (#209).
+- **Cue:** a regex on a name; `[find name=...]` on a menu where the same name can repeat. Quote, count, and when more
+  than one matches stop and say how to choose.
+
+## 19. A regular expression where a value was meant
+
+- **Examples:** `src-address~"198.51.100.1"` matched `198.51.100.10` too, and removing by it removed both (#207).
+- **Cue:** `~` in a `where` built from a caller's value. Use `=`, or `in` for a subnet.
+
+## 20. Judging a command by its output
+
+- **Examples:** a package download without internet printed progress and no error (#263); `max-entries` is read-only and
+  the check looked only for "error" and "failure" (#207); an ACME call with `email` reported success (#210); a
+  read-back that compared substrings passed when the setting was not printed at all (#212).
+- **Cue:** success decided by the absence of a word. Read the stored status, compare the printed value exactly.
+
+## 21. An unreadable router described as a state
+
+- **Examples:** an unreachable or unknown device answered "disabled" or "no servers configured" (#212).
+- **Cue:** a read tool whose error path returns text that looks like data. Failures say "Failed to read ...".
+
+## 22. A manifest that hides the work
+
+- **Examples:** nine NTP tools, sixteen PPP tools and the certificate tools declared under `server_tools` with a note,
+  so their menus stayed "not implemented" (#209, #212, #210).
+- **Cue:** new tools in `server_tools`. Declare them under the real menus.
+
+## 23. A fix that was reviewed and not made
+
+- **Examples:** #264 was merged with an open critical thread about `port-cost-mode`; the next full check found it
+  broken on 7.24 (#271).
+- **Cue:** a critical review thread with no resolution at merge time. Fix it on the branch, or do not merge.
+

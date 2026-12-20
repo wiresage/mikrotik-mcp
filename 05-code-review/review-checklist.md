@@ -3,7 +3,7 @@ id: 05-code-review/review-checklist
 title: Review checklist
 summary: The concrete checks a reviewer runs on a mikrotik-mcp pull request, each tied to a past defect.
 tags: [code-review, checklist, tools, routeros, security]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [AGENTS.md, "#127", "#145", "#156", "#169", "#178", "#188", "#192", "#196", "#197", "#217", "#224", "#229", "#245", "#257", "#264", "#265"]
 ---
 
@@ -51,6 +51,15 @@ Each item names the defect that taught it. "Pattern" links go to [defect-pattern
 - [ ] List values are compared as sets after `get`, not with a `where` (#265).
 - [ ] `remove` of something other items reference: does RouterOS leave a dangling reference silently?
       (CAPsMAN configurations do, #265.)
+- [ ] A clear or unset path exists in RouterOS before the docstring promises it (`!jump-target` and `!reject-with` do
+      not, #218, #221). Run it on both routers.
+- [ ] An optional property that only some actions use is refused when the action does not use it (RouterOS stores and
+      hides it).
+- [ ] A `where` built from a caller's value uses `=` (or `in` for a subnet), never `~` (#207).
+- [ ] A name is quoted, not filtered, and a name that can repeat is counted before `set` or `remove [find name=...]`
+      (#206, #209).
+- [ ] An unreadable router answers "Failed to read ...", never "disabled" or "none configured" (#212).
+- [ ] A settings read-back compares the printed value exactly (#212).
 
 ## E. RouterOS versions
 
@@ -85,6 +94,7 @@ Each item names the defect that taught it. "Pattern" links go to [defect-pattern
 
 ## I. Docs and manifest
 
+- [ ] New tools are declared under their real menus in `docs/api-coverage.yml`, not under `server_tools` (#209, #212).
 - [ ] Manifest entry with the right status, tools and manual parameter names; `api-coverage.md`
       regenerated; the manifest claims only parameters the code sends (#255).
 - [ ] Reference page names every new tool and parameter correctly; the area README and

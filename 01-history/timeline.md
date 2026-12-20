@@ -1,9 +1,9 @@
 ---
 id: 01-history/timeline
 title: Timeline
-summary: How the project got here, month by month, with the pull requests behind each step (2025-05 to 2026-11-30).
+summary: How the project got here, month by month, with the pull requests behind each step (2025-05 to 2026-12-20).
 tags: [history, timeline]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: ["gh pr list --state merged", "gh release list", "git log origin/master"]
 ---
 
@@ -102,5 +102,25 @@ the merged pull requests. Release numbers say which release first shipped a chan
 - 2026-11-28: issue #255 reported that Wi-Fi setup on RouterOS 7 was unusable. Fixed by #259
   (v0.32.0); CAPsMAN tools followed in #265 (issue #260, v0.33.0).
 - 2026-11-29: `list_bridges` and `update_bridge` (#264, v0.34.0). PyPI downloads badge (#261).
+
+## 2026-11-30 to 2026-12-20: the stacked series, a new workstation
+
+- 2026-11-30: this memory was exported to the orphan branch `agent-memory`, with a draft docs PR (#269) that points
+  agents to it.
+- 2026-12-13: the maintainer's workstation moved from Windows to Ubuntu. The RouterOS lab (two CHR containers) and
+  a new health-check kit were rebuilt there. The first health check on the new machine (v0.34.0) found three
+  broken tools, fixed in #271 (v0.34.1): `update_bridge` with `port_cost_mode` on RouterOS 7.24 (#264 had been
+  merged without that fix), the PoE reads on a router without PoE, and `list_wireguard_peers` dropping columns.
+- 2026-12-13: the stacked series of one outside contributor (#206 to #212) was reviewed live on both lab RouterOS
+  releases, fixed on the contributor's branches and merged: interface traffic monitoring (#206, v0.35.0), connection
+  tracking (#207, v0.36.0) and certificates with ACME (#210, v0.37.0). The write-tool contract test was strengthened
+  (#272, #273).
+- 2026-12-14: container management for RouterOS arrived as a large new PR (#270, open).
+- 2026-12-16: an outside contributor filed four hardening proposals (#274 SSH host-key pinning, #275 key-only
+  authentication, #276 read-only mode failing closed, #277 detecting command failures); all open.
+- 2026-12-19 and 12-20: the next five PRs of the series were reviewed, fixed and merged in order: `jump_target`
+  (#218, v0.37.1), `reject_with` (#221, v0.37.2), package update check and download (#263, v0.38.0), NTP and clock
+  (#212, v0.39.0) and PPP/VPN (#209, v0.40.0). Because each merge changes the generated coverage file, every PR still
+  waiting was rebased and its coverage file regenerated after each merge (once for #212, three times for #209).
 
 For what is open now, see [../08-open-threads/open-threads.md](../08-open-threads/open-threads.md).

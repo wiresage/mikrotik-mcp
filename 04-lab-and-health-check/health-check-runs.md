@@ -1,10 +1,10 @@
 ---
 id: 04-lab-and-health-check/health-check-runs
 title: Health-check procedure and run history
-summary: The owner's standing "full health check" procedure and the result of every run from 0.24 to 0.30, with the PRs each one produced.
+summary: The owner's standing "full health check" procedure and the result of every run from 0.24 to 0.34, with the PRs each one produced.
 tags: [health-check, history, testing, operations]
-as_of: 2026-11-30
-sources: ["#172", "#180", "#196", "#245", "#256"]
+as_of: 2026-12-20
+sources: ["#172", "#180", "#196", "#245", "#256", "#271"]
 ---
 
 # Health-check procedure and run history
@@ -42,6 +42,12 @@ When a fix PR from a health check is released, re-run the same check on the new 
 | 2026-11-18 | 0.29.5 (after #224) | Package sound, 1190 tests. 41 write tools reported success when nothing happened; torch and the per-core profile printed nothing under 3 s; three known defects. | #245 |
 | 2026-11-19 | 0.29.6 | All green, no PR: 239 of 239 tools called; negative sweep 42 flags down to 1 (a false positive); 7.26beta5 pass gave the same picture. | none |
 | 2026-11-28 | 0.30.0 | No tool broke: 241 of 241 tools called, 1485 tests on four Pythons, every mode passed; 7.26beta7 pass clean apart from lab setup. Root cause of the lab's SSH failures found. | #256 (open): one network per lab router, paramiko log noise, wireless menu detection, catalogue figures |
+| 2026-12-13 | 0.34.0 (first run on Ubuntu, new kit) | 255 of 255 tools called, no traceback; 1606 unit tests on Python 3.10 to 3.13. Three tools broken: `update_bridge` with `port_cost_mode` on 7.24, the PoE reads on a CHR, `list_wireguard_peers` (dropped columns). Also seen: `restore_backup` cannot run while safe mode is on. | #271 (merged, v0.34.1) |
+
+## Per-PR live checks (December 2026)
+
+Between full runs, every RouterOS-facing contributor PR got its own live check on both routers (see
+[health-check-kit.md](health-check-kit.md)). They were not full health checks and are not in the table above.
 
 ## Lessons from the runs
 
@@ -50,3 +56,5 @@ When a fix PR from a health check is released, re-run the same check on the new 
 - A family of tools judged "note only" hides real failures. The hardware-free family was tightened after
   #255 showed `create_wireless_interface` could not work on RouterOS 7 at all: a parse error is now a failure.
 - Run long parts in the background and record numbers as you go; a full pass takes one to two hours.
+- A full check on a new machine finds what the old machine's habits hid: on 2026-12-13 it found that a PR merged
+  on 2026-11-29 with a known one-line fix still failed on RouterOS 7.24 (#264, fixed in #271).

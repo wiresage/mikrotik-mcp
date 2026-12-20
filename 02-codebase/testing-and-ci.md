@@ -3,7 +3,7 @@ id: 02-codebase/testing-and-ci
 title: Testing and CI
 summary: The test suites and the guard tests that enforce the design, what CI runs on a PR, and how to test a PR properly (test-merge, Python matrix, lab).
 tags: [codebase, testing, ci, code-review]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [AGENTS.md, ".github/workflows/*.yml", "#39", "#156", "#192", "#224", "#245", "#248"]
 ---
 
@@ -13,7 +13,7 @@ sources: [AGENTS.md, ".github/workflows/*.yml", "#39", "#156", "#192", "#224", "
 
 ```bash
 uv sync --frozen
-uv run pytest -m "not integration"     # what CI runs; about 1,600 tests on 2026-11-29
+uv run pytest -m "not integration"     # what CI runs; 1,877 tests on 2026-12-20
 ```
 
 - Tool tests replace `execute_mikrotik_command` with a fake (`FakeExecutor` in `tests/conftest.py`, or
@@ -28,7 +28,7 @@ These fail a PR that breaks a project-wide rule, so a reviewer does not have to 
 
 | Test | Guards |
 |---|---|
-| `tests/unit/scope/test_write_tools_tell_the_truth.py` | Every write tool, against a router with nothing on it and one that refuses everything, must not answer success (#245). Picks up new tools automatically. |
+| `tests/unit/scope/test_write_tools_tell_the_truth.py` | Every write tool, against a router with nothing on it and one that refuses everything, must not answer success (#245, widened to every tool by #272 and #273). Picks up new tools automatically. |
 | `tests/unit/scope/test_smoke.py` | Every tool function runs with dummy arguments. Finds modules itself. |
 | `tests/unit/scope/test_layout.py` | Module placement, area imports, reference pages (#224). |
 | `tests/unit/scope/test_tool_names.py` | Registered names and function names (#248). |
@@ -62,7 +62,24 @@ A first-time contributor's run waits in `action_required` until a maintainer app
    Fakes cannot reproduce how a RouterOS release parses a `where` clause.
 5. For connection or logging changes, also run a lab smoke test of the transports.
 
-## Windows workstation gotchas (the maintainer's machine)
+## Live checks per pull request
+
+Fakes cannot show how a RouterOS release parses a command, so a RouterOS-facing PR gets a script that drives the
+real server over stdio on both lab routers and compares what the router holds (see
+[../04-lab-and-health-check/health-check-kit.md](../04-lab-and-health-check/health-check-kit.md)). On 2026-12-13 to
+12-20 this found defects in every one of nine contributor PRs whose CI was green: names refused or truncated,
+clear paths that were syntax errors, writes never read back, passwords in logs.
+
+## Rebasing a contributor's branch
+
+"Rebase and merge" replays a branch's own commits one by one. A branch that holds "Merge upstream/master" commits
+looks mergeable but fails to replay where those merges resolved conflicts, above all in the generated
+`docs/api-coverage.md`. The recipe: replay the non-merge commits onto `origin/master`, take the PR's side of the
+generated file at each step, regenerate it at the end with `uv run python scripts/api_coverage.py --write`, compare
+the tree with the old head's, run the suite and push with `--force-with-lease` pinned to the head you started from.
+The maintainer's kit has two scripts for it (`rebase_pr.sh`, `push_pr.sh`).
+
+## Windows gotchas (the maintainer's workstation until 2026-12-13, still true for Windows contributors)
 
 - The working tree is CRLF. Compare blobs from git, not files on disk, when checking byte identity.
 - Git Bash rewrites arguments that look like paths: `git show origin/master:path/x` and

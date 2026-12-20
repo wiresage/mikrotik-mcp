@@ -3,8 +3,8 @@ id: 02-codebase/tool-contract
 title: The tool contract
 summary: Everything a tool must do to be accepted, with the reasons and the incidents behind each rule; the companion to AGENTS.md "Writing tools".
 tags: [codebase, tools, code-review, routeros]
-as_of: 2026-11-30
-sources: [AGENTS.md, "#169", "#178", "#196", "#245", "#248", "#264", "#265"]
+as_of: 2026-12-20
+sources: [AGENTS.md, "#206", "#207", "#209", "#210", "#212", "#218", "#221", "#263", "#272", "#273", "#169", "#178", "#196", "#245", "#248", "#264", "#265"]
 ---
 
 # The tool contract
@@ -61,7 +61,9 @@ exists.
 - **Stored forms differ from what you sent.** Priorities are stored as hex (`4096` becomes `0x1000`),
   durations as `00:00:15`, MACs in upper case. Compare in the stored form or normalise first.
 - The contract test `tests/unit/scope/test_write_tools_tell_the_truth.py` calls every write tool against
-  a router that holds nothing and one that refuses every write. It finds new tools by itself.
+  a router that holds nothing and one that refuses every write. It finds new tools by itself. Since #272 and
+  #273 it reaches every tool (it used to retry only on one wording) and no longer excuses a success claim that
+  just repeats the router's refusal text.
 
 ## 5. Reads say what they found
 
@@ -94,3 +96,35 @@ exists.
 - Live verification for anything new on RouterOS: both lab routers, long-term and stable (see
   [../04-lab-and-health-check/lab.md](../04-lab-and-health-check/lab.md)). Unit tests with fakes cannot
   catch a `where` clause that matches nothing on one RouterOS release (#264).
+
+## 8. Lessons added in December 2026
+
+Each comes from a defect found by live checks on both lab RouterOS releases, in contributors' PRs that had green CI.
+
+- **Run the clear path live.** `set ... !jump-target` and `set ... !reject-with` are syntax errors on RouterOS 7.24
+  and 7.25, so the documented "pass an empty string to clear" could never work. Unit tests that assert the command
+  string pass anyway. Refuse the empty value and say what to change instead (the action).
+- **RouterOS accepts a property on an action that does not use it, and hides it.** `jump-target` and `reject-with`
+  on an `accept` rule are stored invisibly. Refuse such a create, and read an update back
+  (`print count-only where .id=... reject-with="x"`), or the argument is dropped while the tool says success.
+- **Enumerations are `Literal`s checked on both releases**, not free text behind a blacklist (#221). The client
+  then sees the choices and a bad value never reaches the router.
+- **Names are quoted, never filtered** (#206, #209). An allow-list refuses names RouterOS allows. A selector is
+  exact: `[find name="x"]`; `interface="x"` accepts a unique prefix and answers about another interface.
+- **A `~` filter is a regular expression.** An address filter that must hit one address uses `=`, and a subnet
+  uses `in` (#207); `192.0.2.1` also matches `192.0.2.10`.
+- **A command that prints progress and no error proves nothing.** `/system package update download` without an
+  internet connection prints its progress blocks and leaves the stored status empty. Read the status afterwards
+  and judge that (#263).
+- **An unreadable router is not a verdict** (#212). An unreachable or unknown device must never be shown as
+  "disabled" or "no servers"; answer "Failed to read ...".
+- **A settings read-back compares the printed value exactly.** A substring test passes when the print does not
+  show the setting at all (#212). RouterOS ends every line with CR LF and pads it.
+- **Do not offer what RouterOS makes read-only** (`max-entries`, #207) and do not claim a default RouterOS does
+  not have: new PPP client interfaces are created *disabled* by RouterOS, so the tool sends `disabled` always (#209).
+- **A name can be shared.** A PPP secret is identified by name and service; `set [find name=...]` hits all of them.
+  Stop, list the services and ask for the one (#209).
+- **One dead id breaks a list.** `connection remove` of several ids fails with "no such item" and removes none if
+  one id has vanished; loop per entry with `on-error` (#207).
+- **Declare the tools under their real menus in the manifest.** Five of six contributor PRs put them under
+  `server_tools` with a note, which left the menus "not implemented" in the coverage picture.

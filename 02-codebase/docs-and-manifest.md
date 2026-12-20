@@ -3,8 +3,8 @@ id: 02-codebase/docs-and-manifest
 title: Documentation and the API coverage manifest
 summary: Where the docs live, the manifest rules, the numbers that drift by hand, the website repository, and README conventions.
 tags: [codebase, docs, manifest, code-review]
-as_of: 2026-11-30
-sources: [AGENTS.md, "docs/README.md", "docs/api-coverage.yml", "#192", "#215", "#224", "#239", "#242", "#261", "#266", "#267"]
+as_of: 2026-12-20
+sources: [AGENTS.md, "docs/README.md", "docs/api-coverage.yml", "#209", "#212", "#192", "#215", "#224", "#239", "#242", "#261", "#266", "#267"]
 ---
 
 # Documentation and the API coverage manifest
@@ -37,7 +37,14 @@ A change to the `scope/` layout or to the contributor workflow needs a matching 
 - `uv run python scripts/api_coverage.py --write` regenerates `docs/api-coverage.md`; `--check` fails CI
   when the checklist is stale, a registered tool is undeclared, a declared tool does not exist, or the
   file is invalid. A PR that adds tools without manifest entries fails once rebased (#188 did).
-- Progress on 2026-11-30: 181 of 348 in-scope commands implemented (52%).
+- **Declare tools under their real menus**, not under `server_tools` with a note. Five of six contributor PRs of
+  December 2026 (#209, #210, #212, #206, #207) put new tools under `server_tools`, which left `/system/ntp`,
+  `/ppp`, `/certificate` and `/ip/firewall/connection` shown as "not implemented" while the tools existed.
+- **The progress line is generated, so every merge conflicts the next PR.** Each PR that adds commands changes the
+  `Progress:` line in `docs/api-coverage.md`; after one merges, every waiting PR conflicts there. Resolve by
+  regenerating (`--write`), never by hand. See "Rebasing a contributor's branch" in
+  [testing-and-ci.md](testing-and-ci.md).
+- Progress on 2026-12-20: 237 of 399 in-scope commands implemented (59%), 6 partial, 148 planned (181 of 348, 52%, on 2026-11-30).
 - Known limits (2026-11-03): the counts cover only declared menus; the manual drift check only notices
   new direct sub-menus of menus that already have an implemented or partial command; `params` is not
   compared with the tools' schemas, so a manifest can claim a parameter the code does not send (#255
@@ -51,8 +58,8 @@ A change to the `scope/` layout or to the contributor workflow needs a matching 
 ## Numbers that are written by hand and drift
 
 `docs/getting-started/context-optimization.md` states the tool count, the read-only count and catalogue
-sizes in several places. Nothing tests them. On 2026-11-30 it says 253 tools and 114 read-only; master
-has 255 and 115 since #264. #256 (open) refreshes the size figures and adds `scripts/catalogue_size.py`.
+sizes in several places. Nothing tests them. On 2026-12-20 it still says 253 tools and 114 read-only; master
+has 302 and 137. #256 (open) refreshes the size figures and adds `scripts/catalogue_size.py`.
 A test for these numbers is a queued follow-up (see [../08-open-threads/open-threads.md](../08-open-threads/open-threads.md)).
 
 ## Checking docs against code

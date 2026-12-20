@@ -1,9 +1,9 @@
 ---
 id: 00-onboarding/project-at-a-glance
 title: The project at a glance
-summary: What mikrotik-mcp is, how it ships, its feature set and the numbers as of v0.34.0.
+summary: What mikrotik-mcp is, how it ships, its feature set and the numbers as of v0.40.0.
 tags: [onboarding, overview]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [README.md, AGENTS.md, pyproject.toml, "gh repo view", "gh release list"]
 ---
 
@@ -12,17 +12,19 @@ sources: [README.md, AGENTS.md, pyproject.toml, "gh repo view", "gh release list
 **MikroTik MCP** is a Python [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
 read and change MikroTik RouterOS devices over SSH. It is written and tested against RouterOS 7.
 
-## Numbers on 2026-11-30 (master 9161d0e, release v0.34.0 of 2026-11-29)
+## Numbers on 2026-12-20 (master 5369a95, release v0.40.0 of 2026-12-20)
 
 | What | Value |
 |---|---|
-| Registered tools | 255, of which 115 are read-only (`readOnlyHint`, what `--read-only` exposes) |
+| Registered tools | 302, of which 137 are read-only (`readOnlyHint`, what `--read-only` exposes). 255 and 115 on 2026-11-30 |
 | Feature areas under `src/mcp_mikrotik/scope/` | 12: devices, dhcp, dns, firewall, interfaces, ip, monitoring, queue, routing, system, users, vpn (plus `_shared`) |
-| Commits on master / merged PRs / releases | 273 / 155 / 100 (first release v0.1.8 on 2025-05-27) |
-| Stars / forks | 364 / 82 |
-| PyPI downloads | about 6,500 in the month before 2026-11-28 (pypistats) |
+| Commits on master / merged PRs / releases | 309 / 166 / 109 (first release v0.1.8 on 2025-05-27, latest v0.40.0) |
+| Stars / forks | 387 / 88 |
+| PyPI downloads | about 6,500 in the month before 2026-11-28 (pypistats; not re-measured) |
 | Python | 3.10 or newer; `mcp>=2,<3`, `paramiko`, `pydantic`, `pydantic-settings` |
 | Toolchain | uv (`uv.lock` pins CI and the Docker image) since #47 (2026-10-26) |
+| API coverage | 237 of 399 in-scope RouterOS commands implemented (59%), from `docs/api-coverage.md` |
+| Unit tests | 1,877 (`uv run pytest -m "not integration"`) |
 
 Counts change with almost every feature PR. Recount from the live registry before quoting them
 (`uv run python -c` with `asyncio.run(mcp.list_tools())` from `mcp_mikrotik.app`); grepping for
@@ -33,10 +35,10 @@ Counts change with almost every feature PR. Recount from the live registry befor
 Every release publishes the same build to four places (see
 [../02-codebase/release-pipeline.md](../02-codebase/release-pipeline.md)):
 
-- PyPI: `mcp-server-mikrotik`, four-part versions (`0.34.0.0`). Users run `uvx mcp-server-mikrotik` or `pip install`.
-- GHCR: `ghcr.io/wiresage/mikrotik-mcp`, multi-arch (amd64, arm64), tags `latest`, `0.34`, `0.34.0`.
+- PyPI: `mcp-server-mikrotik`, four-part versions (`0.40.0.0`). Users run `uvx mcp-server-mikrotik` or `pip install`.
+- GHCR: `ghcr.io/wiresage/mikrotik-mcp`, multi-arch (amd64, arm64), tags `latest`, `0.40`, `0.40.0`.
 - MCP registry: `io.github.wiresage/mikrotik-mcp` (the old `io.github.jeff-nasseri/mikrotik-mcp` is deprecated).
-- GitHub release and tag `v0.34.0`.
+- GitHub release and tag `v0.40.0`.
 
 The documentation website mikrotik-mcp.com is built from a separate repository,
 `wiresage/mikrotik-mcp-website`. `docs/` in this repository is its source of truth.
@@ -62,6 +64,14 @@ The documentation website mikrotik-mcp.com is built from a separate repository,
 | Client IP allowlist | #160 | For the HTTP transports. |
 | SSH key and SSH agent authentication | #13, #187 | Password, key file, or an agent key selected by fingerprint. |
 | Secrets kept out of logs | #156, #190 | A tool declares values that must never be logged (`redact=`). |
+
+## What the tool set covers now
+
+Besides what is listed above, the catalogue since 2026-11-30 includes: interface traffic monitoring and
+statistics (#206), connection tracking (#207), certificates, ACME and CRLs (#210), jump and reject targets
+on firewall rules (#218, #221), RouterOS package update check and download (#263), NTP client, server and
+clock (#212), and PPP secrets, sessions and VPN client/server tools (#209). RouterOS 7 Wi-Fi and CAPsMAN
+(#259, #265) and bridge settings (#264) came just before.
 
 ## People
 

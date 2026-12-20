@@ -3,7 +3,7 @@ id: README
 title: Agent memory of wiresage/mikrotik-mcp (start here)
 summary: What this branch is, how it is organised, how to search it and how far to trust it.
 tags: [guide, onboarding, index]
-as_of: 2026-11-30
+as_of: 2026-12-20
 sources: [this branch]
 ---
 
@@ -12,9 +12,9 @@ sources: [this branch]
 This branch holds the working memory of the maintainer agent of
 [wiresage/mikrotik-mcp](https://github.com/wiresage/mikrotik-mcp). It covers what was built and why, how
 the project is run, the RouterOS behaviour the code depends on, how pull requests are reviewed here, and
-what is still open. It was exported on 2026-11-30 from the agent sessions held with the owner
-(`jeff-nasseri`) between 2026-04-26 and 2026-11-30, cross-checked against the repository, its pull
-requests and its releases on that date.
+what is still open. It was exported on 2026-11-30 and refreshed on 2026-12-20 from the agent sessions held
+with the owner (`jeff-nasseri`) between 2026-04-26 and 2026-12-20, cross-checked against the repository, its
+pull requests and its releases on those dates (see "Refreshes" at the end).
 
 `agent-memory` is an **orphan branch**. It shares no history with `master` and is never merged into it.
 It holds only these markdown files. Nothing here is shipped, and pushing to it never releases anything.
@@ -50,7 +50,7 @@ id: 05-code-review/review-checklist   # the path without .md, stable
 title: ...
 summary: one line, what the file answers
 tags: [code-review, routeros, ...]
-as_of: 2026-11-30                     # the date its facts were last checked
+as_of: 2026-12-20                     # the date its facts were last checked
 sources: ["#245", "AGENTS.md"]        # public references you can verify
 ```
 
@@ -121,3 +121,10 @@ The owner and the maintainer agent update this branch. Contributors do not need 
 - Update `as_of` whenever you re-check a file's facts, and add the new file to [INDEX.md](INDEX.md).
 - Write facts with dates and public references (PR, issue, commit), not opinions without evidence.
 - Before pushing, scan for secrets (see "What was left out on purpose").
+
+## Refreshes
+
+| Date | Covers | What changed |
+|---|---|---|
+| 2026-11-30 | v0.34.0 | First export (one commit). |
+| 2026-12-20 | v0.34.1 to v0.40.0 | PRs #206, #207, #209, #210, #212, #218, #221, #263 and #271 to #273 merged. New: RouterOS facts for certificates, connection tracking, NTP, PPP/VPN, jump and reject targets and package updates; more defect patterns and checklist items; the Linux workstation, lab and kit; open threads rewritten; the numbers (302 tools, 1,877 tests, 109 releases). |
