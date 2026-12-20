@@ -47,9 +47,11 @@ GitHub showed "mergeable: unknown" for most of the owner's PRs on 2026-12-20. Si
   - #276: `read_only` mode that fails closed (verify annotations and the catalogue at startup, validate arguments).
   - #277: detect command failures (the exit status; console error markers) and report errors without leaking
     exception text.
-  Nobody has commented yet. They overlap with the points in
-  [../07-security/security-process.md](../07-security/security-process.md) and the earlier note on the SSH
-  algorithms, so answer them in the open, one design decision each.
+  Nobody had commented on them on 2026-12-20. The gaps are visible in the code: `AutoAddPolicy` in
+  `mikrotik_ssh_client.py` accepts any host key on first contact, and read-only mode trusts the annotation only. A
+  check on 2026-12-03 showed that post-quantum hybrid key exchange already negotiates with paramiko 5.1 and RouterOS
+  7.24.7 and 7.25.2, so the real SSH gap is host-key checking (#274), not the key exchange. #240 touches the same area
+  (argument validation). Public hardening issues, so answer each in the open with one design decision.
 - Older: #258 (PR demo should show the real tool change), #243 (a full health check in CI with containers), #216
   (website docs sync), #213 (MseeP path still names the old owner), #202 (a wiresage-owned RouterOS image), #194
   (Glama quality score), #170 (MCP Toplist owner), #166 (the move; done, can be closed), #158 (SSH agent support;
