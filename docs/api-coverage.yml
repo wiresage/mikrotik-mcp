@@ -90,6 +90,8 @@ sections:
       - /ip/route
       - /ip/route/cache
       - /ip/arp
+      - /ip/neighbor
+      - /ip/neighbor/discovery-settings
       - /ip/service
       - /ip/ipsec/installed-sa
       - /ip/ipsec/active-peers
@@ -1357,6 +1359,29 @@ menus:
         tools: [list_arp_entries]
         params: [address, mac-address, interface, status]
         accepted_gaps: [published]
+
+  /ip/neighbor:
+    title: IP neighbors
+    section: IP
+    notes: Read-only view of the neighbors found by MNDP, CDP and LLDP.
+    commands:
+      print:
+        status: implemented
+        tools: [list_discovered_neighbors, get_discovered_neighbor]
+        params: [interface, identity, mac-address, discovered-by]
+
+  /ip/neighbor/discovery-settings:
+    title: Neighbor discovery settings
+    section: IP
+    commands:
+      print:
+        status: implemented
+        tools: [get_neighbor_discovery_settings]
+      set:
+        status: implemented
+        tools: [update_neighbor_discovery_settings]
+        params: [discover-interface-list, discover-interval, protocol, mode, lldp-med]
+        accepted_gaps: [add-dns-entries, add-dns-entries-suffix, dying-gasp, lldp-mac-phy-config, lldp-max-frame-size, lldp-med-net-policy-vlan, lldp-vlan-info]
 
   /ip/service:
     title: IP services
@@ -3084,18 +3109,6 @@ server_tools:
     kind: command
     note: Monitors real-time wireless interface status.
 
-  list_discovered_neighbors:
-    kind: command
-    note: Lists /ip/neighbor discovered entries.
-  get_discovered_neighbor:
-    kind: command
-    note: Gets a single /ip/neighbor entry.
-  get_neighbor_discovery_settings:
-    kind: command
-    note: Reads /ip/neighbor/discovery-settings.
-  update_neighbor_discovery_settings:
-    kind: command
-    note: Configures /ip/neighbor/discovery-settings.
 excluded:
   - menu: /container
     reason: Container management is out of scope.

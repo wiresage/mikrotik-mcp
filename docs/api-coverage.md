@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 237/399 in-scope commands implemented (59%) · **Partial:** 6 · **Planned:** 148 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 240/402 in-scope commands implemented (60%) · **Partial:** 6 · **Planned:** 148 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -349,6 +349,12 @@ it does not prove runtime correctness on every RouterOS version.
 - [x] **ARP table** (`/ip/arp`)
   - Read-only view.
   - [x] `print` — `list_arp_entries`
+- [x] **IP neighbors** (`/ip/neighbor`)
+  - Read-only view of the neighbors found by MNDP, CDP and LLDP.
+  - [x] `print` — `list_discovered_neighbors`, `get_discovered_neighbor`
+- [x] **Neighbor discovery settings** (`/ip/neighbor/discovery-settings`)
+  - [x] `print` — `get_neighbor_discovery_settings`
+  - [x] `set` — `update_neighbor_discovery_settings`
 - [x] **IP services** (`/ip/service`)
   - Read-only view of the management services.
   - [x] `print` — `list_ip_services`
@@ -698,10 +704,6 @@ These tools do not map to a single RouterOS menu command.
 - [x] `profile_cpu` — command — Runs /tool profile for a few seconds.
 - [x] `monitor_wireless_frequency` — command — Runs /interface wireless frequency-monitor traffic and noise floor monitoring (briefly interrupts connected clients).
 - [x] `monitor_wireless_interface` — command — Monitors real-time wireless interface status.
-- [x] `list_discovered_neighbors` — command — Lists /ip/neighbor discovered entries.
-- [x] `get_discovered_neighbor` — command — Gets a single /ip/neighbor entry.
-- [x] `get_neighbor_discovery_settings` — command — Reads /ip/neighbor/discovery-settings.
-- [x] `update_neighbor_discovery_settings` — command — Configures /ip/neighbor/discovery-settings.
 
 ## Excluded / out of scope
 
