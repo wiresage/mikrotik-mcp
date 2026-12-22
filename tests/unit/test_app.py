@@ -127,7 +127,10 @@ def test_sensitive_hiding_server_redacts_exceptions(monkeypatch):
         asyncio.run(failure_tool("private-material"))
 
 
-def test_sensitive_hiding_redacts_sdk_validation_errors(monkeypatch):
+def test_sensitive_hiding_keeps_secrets_out_of_sdk_validation_errors(monkeypatch):
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+
     from mcp_mikrotik import config
     from mcp_mikrotik.app import READ, annotate
     from mcp_mikrotik.config import MikrotikConfig
@@ -142,7 +145,17 @@ def test_sensitive_hiding_redacts_sdk_validation_errors(monkeypatch):
 
     with pytest.raises(Exception) as exc_info:
         asyncio.run(server.call_tool("typed", {"password": ["TOPSECRET"]}))
+    assert "password" in str(exc_info.value)
+    assert "TOPSECRET" not in str(exc_info.value)
 
+    # Whether the SDK quotes the input in such an error depends on its version (2.4 does not), so our own masking
+    # is checked against an error that does.
+    async def quotes_the_input(self, name, arguments, context=None):
+        raise ToolError(f"Input should be a valid string [input_value={arguments['password']}]")
+
+    monkeypatch.setattr(MCPServer, "call_tool", quotes_the_input)
+    with pytest.raises(ToolError) as exc_info:
+        asyncio.run(server.call_tool("typed", {"password": ["TOPSECRET"]}))
     assert "TOPSECRET" not in str(exc_info.value)
     assert "***" in str(exc_info.value)
 
