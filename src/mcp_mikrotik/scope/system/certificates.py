@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from typing import Annotated, List, Literal, Optional
+from typing import Annotated, List, Literal, Optional, Tuple
 
 from mcp.server.mcpserver import Context
 from pydantic import Field
@@ -39,6 +39,29 @@ async def _get(name: str, prop: str, ctx: Context, device: Optional[str]) -> str
 
 async def _missing(name: str, ctx: Context, device: Optional[str]) -> bool:
     return await is_missing(_MENU, _named(name), ctx, device, execute_mikrotik_command)
+
+
+async def _issued_by(name: str, ctx: Context, device: Optional[str]) -> Tuple[List[str], str]:
+    """The certificates RouterOS deletes together with `name`: those it signed on this router, and those they signed.
+
+    Returns their names and an empty string, or what RouterOS answered when it could not be asked.
+    """
+    issued, ask = [], [name]
+    while ask:
+        result = await execute_mikrotik_command(
+            f':foreach i in=[{_MENU} find where ca="{ros_quoted(ask.pop(0))}"] do={{:put ("issued=" . [{_MENU} get $i name])}}',
+            ctx, device=device,
+        )
+        for line in result.splitlines():
+            if not line.strip():
+                continue
+            marker, found, child = line.strip().partition("=")
+            if marker != "issued" or not found:
+                return [], result.strip()
+            if child != name and child not in issued:
+                issued.append(child)
+                ask.append(child)
+    return issued, ""
 
 
 def _rows_or_nothing(result: str, heading: str, empty: str) -> str:
@@ -259,18 +282,38 @@ async def mikrotik_update_certificate(
 
 
 @mcp.tool(name="remove_certificate", annotations=annotate(DESTRUCTIVE, "Remove Certificate"))
-async def mikrotik_remove_certificate(ctx: Context, name: str, device: Optional[str] = None) -> str:
-    """Removes a certificate together with its private key."""
+async def mikrotik_remove_certificate(
+    ctx: Context, name: str, remove_issued: bool = False, device: Optional[str] = None
+) -> str:
+    """Removes a certificate together with its private key.
+
+    Notes:
+        When RouterOS removes a CA it signed with, it also deletes every certificate that CA issued, with their private
+        keys. Such a CA is only removed with remove_issued=true.
+    """
     await ctx.info(f"Removing certificate: {name}")
     if await _missing(name, ctx, device):
         return f"Certificate '{name}' not found."
+
+    issued, problem = await _issued_by(name, ctx, device)
+    if problem:
+        return (f"Failed to remove certificate: could not check which certificates '{name}' issued, "
+                f"so nothing was removed: {problem}")
+    listed = ", ".join(f"'{n}'" for n in issued)
+    if issued and not remove_issued:
+        return (f"Failed to remove certificate: '{name}' issued {listed}. RouterOS deletes what a CA issued, private "
+                "keys included, together with the CA, so nothing was removed. To remove all of them, call again with "
+                "remove_issued=true.")
 
     result = await execute_mikrotik_command(f"{_MENU} remove [find {_named(name)}]", ctx, device=device)
     if refused(result):
         return f"Failed to remove certificate: {result.strip()}"
     if not await _missing(name, ctx, device):
         return f"Failed to remove certificate: '{name}' is still on the router."
-    return f"Certificate '{name}' removed successfully."
+
+    gone = [f"'{n}'" for n in issued if await _missing(n, ctx, device)]
+    also = f" RouterOS also removed what it had issued: {', '.join(gone)}." if gone else ""
+    return f"Certificate '{name}' removed successfully.{also}"
 
 
 @mcp.tool(name="request_acme_certificate", annotations=annotate(WRITE, "Request ACME Certificate"))
