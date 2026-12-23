@@ -126,6 +126,37 @@ class MikrotikConfig(BaseSettings):
     command_timeout: float = 180.0
     mcp: McpServerSettings = McpServerSettings()
 
+    # ── SSH connection reuse (opt-in) ─────────────────────────────────────
+    # Off by default: upstream opens one connection per command and closes it,
+    # which isolates concurrent clients but costs a login per call. Switching
+    # this on keeps a small pool per device, so the router's `account` log shows
+    # one line per reconnect instead of two per command. See connection_pool.py.
+    connection_reuse: bool = False
+    pool_size: int = 1
+    idle_timeout: float = 300.0
+    keepalive: int = 30
+
+    @field_validator("pool_size")
+    @classmethod
+    def _pool_size_range(cls, v: int) -> int:
+        if not 1 <= v <= 8:
+            raise ValueError("must be between 1 and 8 connections")
+        return v
+
+    @field_validator("idle_timeout")
+    @classmethod
+    def _idle_timeout_not_negative(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError("must be 0 (never expire) or a positive number of seconds")
+        return v
+
+    @field_validator("keepalive")
+    @classmethod
+    def _keepalive_range(cls, v: int) -> int:
+        if not 0 <= v <= 3600:
+            raise ValueError("must be between 0 (disabled) and 3600 seconds")
+        return v
+
     @field_validator("command_timeout")
     @classmethod
     def _positive_command_timeout(cls, v: float) -> float:

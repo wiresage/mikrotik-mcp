@@ -165,6 +165,11 @@ def main():
     except Exception as e:
         logger.error("Error running MCP MikroTik server: %s", redact_if_enabled(str(e)))
         sys.exit(1)
+    finally:
+        # Close idle pooled connections; a busy one is left to its caller.
+        from mcp_mikrotik.connection_pool import reset_connection_pool
+
+        reset_connection_pool()
 
 
 if __name__ == "__main__":
