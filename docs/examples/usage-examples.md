@@ -349,15 +349,23 @@ uvx mcp-cli cmd --server mikrotik --tool export_section --tool-args '{"section":
 ```
 
 ### Create Wireless Interface
+
+RouterOS 7 (`/interface wifi`) and the legacy `/interface wireless` menu take
+different parameters, and the tools detect which menu the device has. Run
+`check_wireless_support` first. On RouterOS 7 a new interface is a virtual AP on
+an existing radio, so `master_interface` is required; `radio_name`, `mode`,
+`frequency`, `band` and `channel_width` are legacy only, and RouterOS 7 refuses
+them with an error.
+
 ```bash
-# Create basic AP interface
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wlan1", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "MyNetwork", "comment": "Main WiFi Network"}'
+# Check which wireless menu the device has
+uvx mcp-cli cmd --server mikrotik --tool check_wireless_support --tool-args '{}'
 
-# Create station interface
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wlan-sta", "radio_name": "wlan2", "mode": "station", "ssid": "UpstreamWiFi"}'
+# RouterOS 7: a virtual AP on the radio wifi1
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "guest", "ssid": "Guest", "master_interface": "wifi1", "comment": "Guest network"}'
 
-# Create with specific frequency and band
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wlan-5g", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "MyNetwork-5G", "frequency": "5180", "band": "5ghz-a/n/ac", "channel_width": "80mhz"}'
+# Legacy wireless: radio, mode, frequency and band (the security profile must already exist)
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wlan-5g", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "MyNetwork-5G", "frequency": "5180", "band": "5ghz-a/n/ac", "channel_width": "80mhz", "security_profile": "default"}'
 ```
 
 ### List and Manage Wireless Interfaces
@@ -369,29 +377,40 @@ uvx mcp-cli cmd --server mikrotik --tool list_wireless_interfaces --tool-args '{
 uvx mcp-cli cmd --server mikrotik --tool list_wireless_interfaces --tool-args '{"running_only": true}'
 
 # Get specific interface details
-uvx mcp-cli cmd --server mikrotik --tool get_wireless_interface --tool-args '{"name": "wlan1"}'
+uvx mcp-cli cmd --server mikrotik --tool get_wireless_interface --tool-args '{"name": "wifi1"}'
 
 # Update wireless interface
-uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wlan1", "ssid": "UpdatedNetworkName", "comment": "Updated main network"}'
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi1", "ssid": "UpdatedNetworkName", "comment": "Updated main network"}'
 
 # Enable/Disable wireless interface
-uvx mcp-cli cmd --server mikrotik --tool disable_wireless_interface --tool-args '{"name": "wlan1"}'
-uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "wlan1"}'
+uvx mcp-cli cmd --server mikrotik --tool disable_wireless_interface --tool-args '{"name": "wifi1"}'
+uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "wifi1"}'
 
 # Remove wireless interface
-uvx mcp-cli cmd --server mikrotik --tool remove_wireless_interface --tool-args '{"name": "wlan-guest"}'
+uvx mcp-cli cmd --server mikrotik --tool remove_wireless_interface --tool-args '{"name": "guest"}'
 ```
 
 ### Wireless Security and Access Lists
 
-RouterOS 7 configures WiFi security on the interface, so use `set_wireless_passphrase`:
+On RouterOS 7, set the passphrase inline with `set_wireless_passphrase`, or
+create a named security profile and assign it. The security-profile and
+access-list tools work on RouterOS 7 only; on the legacy menu they answer with
+an error and change nothing. Passphrases are never printed.
 
 ```bash
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "wlan1", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
-```
+# Inline passphrase on the interface
+uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "wifi1", "passphrase": "change-me-please", "authentication_types": "wpa2-psk,wpa3-psk"}'
 
-The `*_wireless_security_profile*` and `*_wireless_access_list*` tools are legacy
-placeholders. They return an explanatory message and change nothing on the device.
+# A named security profile, assigned to an interface
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_security_profile --tool-args '{"name": "home-sec", "authentication_types": ["wpa2-psk", "wpa3-psk"], "passphrase": "change-me-please"}'
+uvx mcp-cli cmd --server mikrotik --tool set_wireless_security_profile --tool-args '{"interface_name": "wifi2", "security_profile": "home-sec"}'
+uvx mcp-cli cmd --server mikrotik --tool list_wireless_security_profiles --tool-args '{}'
+
+# Access list: reject one client, list the rules, remove one by id
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_access_list --tool-args '{"mac_address": "AA:BB:CC:DD:EE:FF", "action": "reject", "comment": "blocked laptop"}'
+uvx mcp-cli cmd --server mikrotik --tool list_wireless_access_list --tool-args '{}'
+uvx mcp-cli cmd --server mikrotik --tool remove_wireless_access_list_entry --tool-args '{"entry_id": "*1"}'
+```
 
 ### Wireless Network Operations
 
@@ -400,8 +419,11 @@ placeholders. They return an explanatory message and change nothing on the devic
 # Scan for available networks
 uvx mcp-cli cmd --server mikrotik --tool scan_wireless_networks --tool-args '{"interface": "wlan1", "duration": 10}'
 
-# Quick scan (5 seconds)
-uvx mcp-cli cmd --server mikrotik --tool scan_wireless_networks --tool-args '{"interface": "wlan2"}'
+# One snapshot of status, frequency, CCQ, noise floor and client count
+uvx mcp-cli cmd --server mikrotik --tool monitor_wireless_interface --tool-args '{"interface": "wlan1"}'
+
+# Legacy wireless only: channel usage and noise floor (briefly interrupts the radio's clients)
+uvx mcp-cli cmd --server mikrotik --tool monitor_wireless_frequency --tool-args '{"interface": "wlan1", "duration": 5}'
 
 # Get connected clients (all interfaces)
 uvx mcp-cli cmd --server mikrotik --tool get_wireless_registration_table --tool-args '{}'
@@ -410,57 +432,75 @@ uvx mcp-cli cmd --server mikrotik --tool get_wireless_registration_table --tool-
 uvx mcp-cli cmd --server mikrotik --tool get_wireless_registration_table --tool-args '{"interface": "wlan1"}'
 ```
 
+### CAPsMAN
+
+RouterOS 7.13 and later (`/interface wifi`). See [CAPsMAN](../reference/interfaces/capsman.md).
+
+```bash
+# On the controller: security profile, configuration profile, provisioning rule, CAPsMAN on
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_security_profile --tool-args '{"name": "sec-home", "authentication_types": ["wpa2-psk", "wpa3-psk"], "passphrase": "change-me-please"}'
+uvx mcp-cli cmd --server mikrotik --tool create_wifi_configuration --tool-args '{"name": "cfg-home", "ssid": "Home", "country": "Netherlands", "security": "sec-home", "datapath_bridge": "bridge1"}'
+uvx mcp-cli cmd --server mikrotik --tool create_wifi_provisioning_rule --tool-args '{"action": "create-dynamic-enabled", "master_configuration": "cfg-home", "supported_bands": ["5ghz-ax"]}'
+uvx mcp-cli cmd --server mikrotik --tool set_wifi_capsman --tool-args '{"enabled": true, "interfaces": ["bridge1"], "ca_certificate": "auto", "certificate": "auto"}'
+
+# On each access point: become a CAP and let the controller configure the radios
+uvx mcp-cli cmd --server mikrotik --tool set_wifi_cap --tool-args '{"enabled": true, "discovery_interfaces": ["bridge1"]}'
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi1", "configuration_manager": "capsman-or-local"}'
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi2", "configuration_manager": "capsman-or-local"}'
+
+# Back on the controller: the access points that registered
+uvx mcp-cli cmd --server mikrotik --tool list_wifi_remote_caps --tool-args '{}'
+```
+
 ### Complete WiFi Network Setup Examples
+
+The first three are for RouterOS 7, where the radios are `wifi1` and `wifi2`.
 
 #### Basic Home Network Setup
 ```bash
-# 1. Create wireless interface
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "home-wifi", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "HomeNetwork", "band": "2ghz-b/g/n", "comment": "Main home network"}'
+# 1. Name the network on the radio
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi1", "ssid": "HomeNetwork", "comment": "Main home network"}'
 
 # 2. Set the WiFi passphrase
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "home-wifi", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
+uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "wifi1", "passphrase": "change-me-please", "authentication_types": "wpa2-psk,wpa3-psk"}'
 
 # 3. Enable the interface
-uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "home-wifi"}'
+uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "wifi1"}'
 ```
 
 #### Guest Network Setup
 ```bash
-# 1. Create guest wireless interface
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "guest-wifi", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "GuestNetwork", "comment": "Guest access network"}'
+# 1. A security profile for the guests
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_security_profile --tool-args '{"name": "guest-sec", "authentication_types": ["wpa2-psk", "wpa3-psk"], "passphrase": "guest-pass-2026"}'
 
-# 2. Enable guest network
-uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "guest-wifi"}'
+# 2. A virtual AP on wifi1 that uses it
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "guest", "ssid": "GuestNetwork", "master_interface": "wifi1", "security_profile": "guest-sec"}'
 ```
 
 #### Dual-Band Setup (2.4GHz + 5GHz)
 ```bash
-# 1. Create 2.4GHz interface
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wifi-2g", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "MyNetwork", "band": "2ghz-b/g/n", "channel_width": "20mhz", "comment": "2.4GHz network"}'
+# 1. One security profile
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_security_profile --tool-args '{"name": "home-sec", "authentication_types": ["wpa2-psk", "wpa3-psk"], "passphrase": "change-me-please"}'
 
-# 2. Create 5GHz interface  
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "wifi-5g", "radio_name": "wlan2", "mode": "ap-bridge", "ssid": "MyNetwork-5G", "band": "5ghz-a/n/ac", "channel_width": "80mhz", "comment": "5GHz network"}'
+# 2. The same SSID on both radios
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi1", "ssid": "MyNetwork"}'
+uvx mcp-cli cmd --server mikrotik --tool update_wireless_interface --tool-args '{"name": "wifi2", "ssid": "MyNetwork"}'
 
-# 3. Set the passphrase on both interfaces
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "wifi-2g", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "wifi-5g", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
-
-# 4. Enable both interfaces
-uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "wifi-2g"}'
-uvx mcp-cli cmd --server mikrotik --tool enable_wireless_interface --tool-args '{"name": "wifi-5g"}'
+# 3. The profile on both radios
+uvx mcp-cli cmd --server mikrotik --tool set_wireless_security_profile --tool-args '{"interface_name": "wifi1", "security_profile": "home-sec"}'
+uvx mcp-cli cmd --server mikrotik --tool set_wireless_security_profile --tool-args '{"interface_name": "wifi2", "security_profile": "home-sec"}'
 ```
 
 #### Point-to-Point Wireless Link
+Legacy wireless (`/interface wireless`). The passphrase lives in a security
+profile that these tools cannot create there, so both ends name an existing one.
+
 ```bash
 # On first device (Station)
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "p2p-station", "radio_name": "wlan1", "mode": "station", "ssid": "P2P-Link", "frequency": "5180", "band": "5ghz-a/n"}'
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "p2p-station", "radio_name": "wlan1", "mode": "station", "ssid": "P2P-Link", "frequency": "5180", "band": "5ghz-a/n", "security_profile": "p2p"}'
 
-# On second device (AP)  
-uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "p2p-ap", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "P2P-Link", "frequency": "5180", "band": "5ghz-a/n"}'
-
-# Set the passphrase on both ends
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "p2p-station", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
-uvx mcp-cli cmd --server mikrotik --tool set_wireless_passphrase --tool-args '{"name": "p2p-ap", "passphrase": "change-me-please", "authentication_types": "wpa2-psk"}'
+# On second device (AP)
+uvx mcp-cli cmd --server mikrotik --tool create_wireless_interface --tool-args '{"name": "p2p-ap", "radio_name": "wlan1", "mode": "ap-bridge", "ssid": "P2P-Link", "frequency": "5180", "band": "5ghz-a/n", "security_profile": "p2p"}'
 ```
 
 ### Monitoring and Troubleshooting
