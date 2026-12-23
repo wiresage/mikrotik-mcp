@@ -142,6 +142,10 @@ tests and changing dependencies.
 | `--read-only` | Expose only tools that do not modify RouterOS or its file store | `false` |
 | `--sensitive-hiding` | Redact credentials and private key material from client-visible output | `false` |
 | `--command-timeout` | Seconds a command may wait for the device before the call fails (`MIKROTIK_COMMAND_TIMEOUT`) | `180` |
+| `--connection-reuse` | Keep SSH connections open and reuse them instead of opening one per command (`MIKROTIK_CONNECTION_REUSE`) | `false` |
+| `--pool-size` | Connections kept per device when reuse is enabled, 1–8 (`MIKROTIK_POOL_SIZE`) | `1` |
+| `--idle-timeout` | Seconds an unused pooled connection is kept before it is closed; `0` never expires (`MIKROTIK_IDLE_TIMEOUT`) | `300` |
+| `--keepalive` | SSH keepalive interval in seconds for pooled connections; `0` disables it (`MIKROTIK_KEEPALIVE`) | `30` |
 | `--mcp.transport` | Transport type: `stdio`, `sse`, `streamable-http` | `stdio` |
 | `--mcp.host` | HTTP server listen address | `0.0.0.0` |
 | `--mcp.port` | HTTP server listen port | `8000` |
@@ -160,6 +164,18 @@ payloads cannot be safely field-redacted, and prevents export tools from using
 RouterOS `show-sensitive`. Public keys, addresses, usernames, and SSIDs remain
 visible. Arbitrary unlabelled secrets in free-form log messages or comments
 cannot be identified reliably.
+
+`--connection-reuse` keeps a small pool of SSH connections per device instead of
+opening one per command. It is off by default, because a fresh connection keeps
+concurrent clients fully isolated; switching it on collapses the router's
+`account` log from two lines per command to one per reconnect, at the cost of
+sharing a connection between callers. A pooled connection is checked before each
+command, discarded when its transport has died, and replaced without replaying
+the command. `--pool-size` (1–8) decides how many connections a device may hold,
+`--idle-timeout` closes unused ones, and `--keepalive` detects a half-open
+connection before a call hangs. Long commands such as an export or `torch` hold
+the connection for their duration, so raise `--pool-size` when those run
+concurrently with ordinary reads.
 
 HTTP-based transports (`sse`, `streamable-http`) expose a `GET /health` endpoint for health checks. This endpoint is **not available** in `stdio` mode.
 
@@ -262,6 +278,10 @@ In the examples below, substitute `ghcr.io/wiresage/mikrotik-mcp:latest` for
    | `MIKROTIK_READ_ONLY` | Set to `true` to expose only tools that do not modify RouterOS or its file store | `false` |
    | `MIKROTIK_SENSITIVE_HIDING` | Set to `true` to redact recognized credentials and private key material | `false` |
    | `MIKROTIK_COMMAND_TIMEOUT` | Seconds a command may wait for the device before the call fails | `180` |
+   | `MIKROTIK_CONNECTION_REUSE` | Keep SSH connections open and reuse them instead of opening one per command | `false` |
+   | `MIKROTIK_POOL_SIZE` | Connections kept per device when reuse is enabled, 1–8 | `1` |
+   | `MIKROTIK_IDLE_TIMEOUT` | Seconds an unused pooled connection is kept before it is closed; `0` never expires | `300` |
+   | `MIKROTIK_KEEPALIVE` | SSH keepalive interval in seconds for pooled connections; `0` disables it | `30` |
    | `MIKROTIK_INVENTORY` | Multiple devices, written inline in YAML (or its JSON subset). Takes precedence over `MIKROTIK_INVENTORY_FILE` and the flat single-device settings above. See [Inventory](../reference/devices/inventory.md). | _(empty)_ |
    | `MIKROTIK_INVENTORY_FILE` | Path **inside the container** to a YAML file holding the inventory — mount it as a volume | _(empty)_ |
    | `MIKROTIK_MCP__TRANSPORT` | Transport type: `stdio`, `sse`, `streamable-http` | `stdio` |

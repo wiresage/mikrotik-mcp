@@ -4,6 +4,8 @@ from typing import Optional, Sequence
 
 from mcp.server.mcpserver import Context
 
+from . import config
+from .connection_pool import get_connection_pool
 from .inventory import DeviceNotFoundError, get_inventory
 from .sensitive import REDACTED, redact_if_enabled
 
@@ -36,24 +38,54 @@ def _shown(text: str, secrets: Optional[Sequence[str]]) -> str:
     return redact_if_enabled(_redacted(text, secrets), secrets or ())
 
 
+def _execute_pooled(
+    command: str, title: str, terminal_width: Optional[int] = None
+) -> str:
+    """Run a command on a reused connection.
+
+    The connection is checked immediately before the command is sent. If the
+    transport died while the connection sat in the pool, it is discarded and a
+    fresh one is taken — a retry before sending cannot duplicate a write. A
+    failure after sending is reported, never replayed.
+    """
+    manager = get_connection_pool()
+    pool, client = manager.checkout(title, terminal_width=terminal_width)
+    try:
+        if not manager.is_alive(client):
+            manager.checkin(pool, client, healthy=False)
+            pool, client = manager.checkout(title, terminal_width=terminal_width)
+        result = client.execute_command(command)
+    except BaseException:
+        manager.checkin(pool, client, healthy=False)
+        raise
+    else:
+        manager.checkin(pool, client, healthy=True)
+        return result
+
+
 def _execute_sync(
     command: str,
     device: Optional[str] = None,
     redact: Optional[Sequence[str]] = None,
     terminal_width: Optional[int] = None,
 ) -> str:
-    """Execute a MikroTik command over a fresh SSH connection (blocking).
+    """Execute a MikroTik command over SSH (blocking).
 
-    Each call opens its own connection and closes it again, so concurrent
-    sessions never share a client.
+    By default each call opens its own connection and closes it again, so
+    concurrent sessions never share a client. With ``MIKROTIK_CONNECTION_REUSE``
+    enabled the call takes a pooled connection instead, which keeps the router's
+    login log to one entry per reconnect rather than one per command.
     """
     inventory = get_inventory()
     target = inventory.resolve(device)
     logger.info("Executing MikroTik command on '%s': %s", target.title, _shown(command, redact))
 
-    extra = {"terminal_width": terminal_width} if terminal_width else {}
-    with inventory.session(target.title, **extra) as client:
-        result = client.execute_command(command)
+    if config.mikrotik_config.connection_reuse:
+        result = _execute_pooled(command, target.title, terminal_width)
+    else:
+        extra = {"terminal_width": terminal_width} if terminal_width else {}
+        with inventory.session(target.title, **extra) as client:
+            result = client.execute_command(command)
 
     logger.info("Command result: %r", _shown(result, redact))
     return result
@@ -65,6 +97,9 @@ def download_file_sync(filename: str, device: Optional[str] = None) -> bytes:
     target = inventory.resolve(device)
     logger.info(f"Downloading file from '{target.title}': {filename}")
 
+    if config.mikrotik_config.connection_reuse:
+        with get_connection_pool().session(target.title) as client:
+            return client.download_file(filename)
     with inventory.session(target.title) as client:
         return client.download_file(filename)
 
@@ -75,6 +110,10 @@ def upload_file_sync(filename: str, data: bytes, device: Optional[str] = None) -
     target = inventory.resolve(device)
     logger.info(f"Uploading file to '{target.title}': {filename} ({len(data)} bytes)")
 
+    if config.mikrotik_config.connection_reuse:
+        with get_connection_pool().session(target.title) as client:
+            client.upload_file(filename, data)
+        return
     with inventory.session(target.title) as client:
         client.upload_file(filename, data)
 
