@@ -42,6 +42,7 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 - **[Project Structure](../CONTRIBUTING.md#project-structure)** - How the code, tests and reference docs are organized by feature area
 - **[Agent Memory](agent-memory.md)** - The `agent-memory` branch: the maintainer agent's notes on this project, not part of the software
 - **[API Coverage](api-coverage.md)** - List of implemented and planned RouterOS features
+- **[Maintainer memory](https://github.com/wiresage/mikrotik-mcp/tree/agent-memory)** - The maintainer agent's notes on the `agent-memory` branch: decisions, review checklist, RouterOS behaviour verified on real routers
 
 ## Learning Resources
 

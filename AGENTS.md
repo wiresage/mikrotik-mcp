@@ -147,3 +147,17 @@ Releases are queued, one at a time. When several merges land within a few minute
 ## Documentation
 
 `docs/` is the source of the documentation; the website at mikrotik-mcp.com is built from the separate `wiresage/mikrotik-mcp-website` repository. When a tool's parameters change, update its page under `docs/reference/`. A change to the layout of `scope/` or to the contributor workflow also needs a matching change in that repository, whose contributing page describes both.
+
+## Maintainer memory (the `agent-memory` branch)
+
+The maintainer agent keeps its working memory of this project on the `agent-memory` branch: why things are built the way they are, the release history, the review checklist and the defects found here before, RouterOS behaviour verified on real routers (with the versions it was seen on), the lab and health-check results, and what is still open. It is an orphan branch of markdown files. It is never merged into `master` and never released.
+
+Read it when you need context that this file does not give, and before reviewing a pull request:
+
+```bash
+git fetch origin agent-memory
+git show origin/agent-memory:README.md                              # the guide: layout, how to search it, how far to trust it
+git worktree add ../mikrotik-mcp-agent-memory origin/agent-memory   # or browse https://github.com/wiresage/mikrotik-mcp/tree/agent-memory
+```
+
+Start with its `README.md`; reviewers start with `05-code-review/README.md`. Every file there carries an `as_of` date. When the memory and this repository disagree, the repository is right. Do not edit that branch from a pull request against `master`; the owner and the maintainer agent keep it current.
