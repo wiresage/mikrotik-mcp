@@ -300,7 +300,7 @@ Configure via CLI (`--mcp.transport`) or environment variable (`MIKROTIK_MCP__TR
 
 ### API Coverage
 
-`docs/api-coverage.yml` is the source of truth for the RouterOS menus and commands the MCP intends to cover. `docs/api-coverage.md` is generated from it; never edit it by hand. The generated checklist is the checked/unchecked progress view for developers and users.
+`docs/api-coverage.yml` is the source of truth for the RouterOS menus and commands the MCP intends to cover. `docs/api-coverage.md` is generated from it, and so is the coverage chart in `README.md` (a Mermaid bar chart between the `api-coverage-chart` markers, one bar per section); never edit them by hand. The generated checklist is the checked/unchecked progress view for developers and users.
 
 When adding or changing a tool:
 
@@ -317,7 +317,7 @@ When adding or changing a tool:
 2. Run `uv run python scripts/api_coverage.py --write`.
 3. Run `uv run python scripts/api_coverage.py --check`; CI runs the same check.
 4. Run `uv run pytest -m "not integration"`.
-5. Commit `docs/api-coverage.yml`, the regenerated `docs/api-coverage.md`, and the tool code/tests/docs.
+5. Commit `docs/api-coverage.yml`, the regenerated `docs/api-coverage.md` and `README.md` chart, and the tool code/tests/docs.
 
 If the tool's parameters change, update its page under `docs/reference/<area>/`.
 
