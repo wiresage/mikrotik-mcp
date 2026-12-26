@@ -1,6 +1,7 @@
 from typing import Annotated, Literal, Optional
 from pydantic import Field
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
@@ -22,6 +23,9 @@ async def mikrotik_create_vlan_interface(
     device: Optional[str] = None
 ) -> str:
     """Creates a VLAN interface on the MikroTik device with the given VLAN ID and parent interface."""
+    validate_field(name, V.INTERFACE_NAME, "name")
+    validate_field(interface, V.INTERFACE_NAME, "interface")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Creating VLAN interface: name={name}, vlan_id={vlan_id}, interface={interface}")
 
     # Build the command
@@ -83,6 +87,8 @@ async def mikrotik_list_vlan_interfaces(
     device: Optional[str] = None
 ) -> str:
     """Lists VLAN interfaces on the MikroTik device."""
+    validate_field(name_filter, V.INTERFACE_NAME, "name_filter")
+    validate_field(interface_filter, V.INTERFACE_NAME, "interface_filter")
     await ctx.info(f"Listing VLAN interfaces with filters: name={name_filter}, vlan_id={vlan_id_filter}, interface={interface_filter}")
 
     # Build the command
@@ -113,6 +119,7 @@ async def mikrotik_list_vlan_interfaces(
 @mcp.tool(name="get_vlan_interface", annotations=annotate(READ, "Get VLAN"))
 async def mikrotik_get_vlan_interface(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Gets detailed information about a specific VLAN interface."""
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Getting VLAN interface details: name={name}")
 
     cmd = f'/interface vlan print detail where name="{name}"'
@@ -139,6 +146,10 @@ async def mikrotik_update_vlan_interface(
     device: Optional[str] = None
 ) -> str:
     """Updates an existing VLAN interface's settings on the MikroTik device."""
+    validate_field(name, V.INTERFACE_NAME, "name")
+    validate_field(new_name, V.INTERFACE_NAME, "new_name")
+    validate_field(interface, V.INTERFACE_NAME, "interface")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Updating VLAN interface: name={name}")
     if await is_missing("/interface vlan", f'name="{name}"', ctx, device, execute_mikrotik_command):
         return f"VLAN interface '{name}' not found."
@@ -188,6 +199,7 @@ async def mikrotik_update_vlan_interface(
 @mcp.tool(name="remove_vlan_interface", annotations=annotate(DESTRUCTIVE, "Remove VLAN"))
 async def mikrotik_remove_vlan_interface(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Removes a VLAN interface from the MikroTik device."""
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Removing VLAN interface: name={name}")
 
     # First check if the interface exists

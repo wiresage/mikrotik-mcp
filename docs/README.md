@@ -36,6 +36,10 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 
 - **[Usage Examples](examples/usage-examples.md)** - Complete mcp-cli usage examples
 
+## Security
+
+- **[Input Validation](security/input-validation.md)** - Command injection prevention and per-field allowlists
+
 ## Contributing
 
 - **[Contributing Guide](../CONTRIBUTING.md)** - Learn how to contribute

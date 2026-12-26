@@ -1,5 +1,6 @@
 from typing import Optional, List
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
@@ -31,6 +32,12 @@ async def mikrotik_add_route(
         check_gateway: "ping" or "arp"
         distance: 1-255 (lower = higher priority)
     """
+    validate_field(dst_address, V.IP_CIDR, "dst_address")
+    validate_field(gateway, V.IP_CIDR, "gateway")
+    validate_field(routing_table, V.ROUTING_MARK, "routing_table")
+    validate_field(comment, V.COMMENT, "comment")
+    validate_field(vrf_interface, V.INTERFACE_NAME, "vrf_interface")
+    validate_field(pref_src, V.IP_CIDR, "pref_src")
     await ctx.info(f"Adding route: dst={dst_address}, gateway={gateway}")
 
     cmd = f"/ip route add dst-address={dst_address} gateway={gateway}"
@@ -91,6 +98,9 @@ async def mikrotik_list_routes(
     device: Optional[str] = None
 ) -> str:
     """Lists routes in MikroTik routing table."""
+    validate_field(dst_filter, V.IP_CIDR, "dst_filter")
+    validate_field(gateway_filter, V.IP_CIDR, "gateway_filter")
+    validate_field(routing_table_filter, V.ROUTING_MARK, "routing_table_filter")
     await ctx.info(f"Listing routes with filters: dst={dst_filter}, gateway={gateway_filter}")
 
     cmd = "/ip route print"
@@ -130,6 +140,7 @@ async def mikrotik_get_route(ctx: Context, route_id: str, device: Optional[str] 
     Notes:
         route_id: "*N" or "N" from list output e.g. "*3"
     """
+    validate_field(route_id, V.ROUTEROS_ID, "route_id")
     await ctx.info(f"Getting route details: route_id={route_id}")
 
     cmd = f"/ip route print detail where .id={route_id}"
@@ -168,6 +179,13 @@ async def mikrotik_update_route(
             back to "main", since every RouterOS 7 route belongs to a table.
         Pass "" to vrf_interface or pref_src to clear them.
     """
+    validate_field(route_id, V.ROUTEROS_ID, "route_id")
+    validate_field(dst_address, V.IP_CIDR, "dst_address")
+    validate_field(gateway, V.IP_CIDR, "gateway")
+    validate_field(routing_table, V.ROUTING_MARK, "routing_table")
+    validate_field(comment, V.COMMENT, "comment")
+    validate_field(vrf_interface, V.INTERFACE_NAME, "vrf_interface")
+    validate_field(pref_src, V.IP_CIDR, "pref_src")
     await ctx.info(f"Updating route: route_id={route_id}")
 
     cmd = f"/ip route set {route_id}"
@@ -275,6 +293,7 @@ async def mikrotik_get_routing_table(
     device: Optional[str] = None
 ) -> str:
     """Gets a specific routing table."""
+    validate_field(table_name, V.ROUTING_MARK, "table_name")
     await ctx.info(f"Getting routing table: table={table_name}")
 
     cmd = "/ip route print"
@@ -304,6 +323,7 @@ async def mikrotik_check_route_path(
     device: Optional[str] = None
 ) -> str:
     """Checks the route MikroTik would use to reach a destination."""
+    validate_field(destination, V.IP_CIDR, "destination")
     await ctx.info(f"Checking route path to: {destination}")
 
     # "once" is required: without it RouterOS keeps streaming status updates
@@ -396,6 +416,8 @@ async def mikrotik_add_blackhole_route(
         dst_address: CIDR e.g. "10.0.0.0/8"
         distance: 1-255
     """
+    validate_field(dst_address, V.IP_CIDR, "dst_address")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Adding blackhole route: dst={dst_address}")
 
     # RouterOS 7 spells it as a flag; "type=blackhole" is RouterOS 6 syntax and fails with

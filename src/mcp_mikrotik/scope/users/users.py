@@ -1,5 +1,6 @@
 from typing import Optional, List
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
 import re
@@ -19,6 +20,9 @@ async def mikrotik_add_user(
     device: Optional[str] = None
 ) -> str:
     """Adds a user to MikroTik device."""
+    validate_field(name, V.USERNAME, "name")
+    validate_field(address, V.IP_CIDR, "address")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Adding user: name={name}, group={group}")
 
     cmd = f'/user add name="{name}" password="{ros_quoted(password)}" group={group}'
@@ -71,6 +75,7 @@ async def mikrotik_list_users(
     device: Optional[str] = None
 ) -> str:
     """Lists users on MikroTik device."""
+    validate_field(name_filter, V.USERNAME, "name_filter")
     await ctx.info(f"Listing users with filters: name={name_filter}, group={group_filter}")
 
     cmd = "/user print"
@@ -99,6 +104,7 @@ async def mikrotik_list_users(
 @mcp.tool(name="get_user", annotations=annotate(READ, "Get User"))
 async def mikrotik_get_user(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Gets detailed information about a specific user."""
+    validate_field(name, V.USERNAME, "name")
     await ctx.info(f"Getting user details: name={name}")
 
     cmd = f'/user print detail where name="{name}"'
@@ -125,6 +131,10 @@ async def mikrotik_update_user(
     device: Optional[str] = None
 ) -> str:
     """Updates a user."""
+    validate_field(name, V.USERNAME, "name")
+    validate_field(new_name, V.USERNAME, "new_name")
+    validate_field(address, V.IP_CIDR, "address")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Updating user: name={name}")
     if await is_missing("/user", f'name="{name}"', ctx, device, execute_mikrotik_command):
         return f"User '{name}' not found."
@@ -172,6 +182,7 @@ async def mikrotik_update_user(
 @mcp.tool(name="remove_user", annotations=annotate(DESTRUCTIVE, "Remove User"))
 async def mikrotik_remove_user(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Removes a user."""
+    validate_field(name, V.USERNAME, "name")
     await ctx.info(f"Removing user: name={name}")
 
     # Don't allow removal of admin user
@@ -212,6 +223,8 @@ async def mikrotik_add_user_group(
     device: Optional[str] = None
 ) -> str:
     """Adds a user group."""
+    validate_field(name, V.USERNAME, "name")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Adding user group: name={name}")
 
     # Valid policies
@@ -265,6 +278,7 @@ async def mikrotik_list_user_groups(
     device: Optional[str] = None
 ) -> str:
     """Lists user groups on MikroTik device."""
+    validate_field(name_filter, V.USERNAME, "name_filter")
     await ctx.info(f"Listing user groups with filters: name={name_filter}")
 
     cmd = "/user group print"
@@ -288,6 +302,7 @@ async def mikrotik_list_user_groups(
 @mcp.tool(name="get_user_group", annotations=annotate(READ, "Get User Group"))
 async def mikrotik_get_user_group(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Gets detailed information about a specific user group."""
+    validate_field(name, V.USERNAME, "name")
     await ctx.info(f"Getting user group details: name={name}")
 
     cmd = f'/user group print detail where name="{name}"'
@@ -309,6 +324,9 @@ async def mikrotik_update_user_group(
     device: Optional[str] = None
 ) -> str:
     """Updates a user group."""
+    validate_field(name, V.USERNAME, "name")
+    validate_field(new_name, V.USERNAME, "new_name")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Updating user group: name={name}")
     if await is_missing("/user group", f'name="{name}"', ctx, device, execute_mikrotik_command):
         return f"User group '{name}' not found."
@@ -351,6 +369,7 @@ async def mikrotik_update_user_group(
 @mcp.tool(name="remove_user_group", annotations=annotate(DESTRUCTIVE, "Remove User Group"))
 async def mikrotik_remove_user_group(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Removes a user group."""
+    validate_field(name, V.USERNAME, "name")
     await ctx.info(f"Removing user group: name={name}")
 
     # Don't allow removal of built-in groups
@@ -430,6 +449,7 @@ async def mikrotik_set_user_ssh_keys(
     device: Optional[str] = None
 ) -> str:
     """Sets SSH keys for a specific user."""
+    validate_field(username, V.USERNAME, "username")
     await ctx.info(f"Setting SSH keys for user: {username}")
 
     cmd = f'/user ssh-keys import user="{username}" public-key-file="{key_file}"'
@@ -443,6 +463,7 @@ async def mikrotik_set_user_ssh_keys(
 @mcp.tool(name="list_user_ssh_keys", annotations=annotate(READ, "List User SSH Keys"))
 async def mikrotik_list_user_ssh_keys(ctx: Context, username: str, device: Optional[str] = None) -> str:
     """Lists SSH keys for a specific user."""
+    validate_field(username, V.USERNAME, "username")
     await ctx.info(f"Listing SSH keys for user: {username}")
 
     cmd = f'/user ssh-keys print where user="{username}"'

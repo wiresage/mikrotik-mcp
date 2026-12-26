@@ -5,6 +5,7 @@ from typing import Optional, Sequence
 from mcp.server.mcpserver import Context
 
 from .inventory import DeviceNotFoundError, get_inventory
+from .security import SecurityError, check_command_safety
 from .sensitive import REDACTED, redact_if_enabled
 
 logger = logging.getLogger(__name__)
@@ -105,7 +106,21 @@ async def execute_mikrotik_command(
     When Safe Mode is active *for that device* the command is routed through
     that device's persistent interactive shell so it runs inside the safe-mode
     context.
+
+    Layer 1 of the input validation (see ``security.py``) runs here, before the
+    target is resolved and before anything is sent: a final command containing
+    ``;`` `` ` `` ``{`` ``}`` or a newline is rejected with a security error.
+    Per-field allowlists run earlier, in each scope module, before the command
+    is built.
     """
+    try:
+        check_command_safety(command)
+    except SecurityError as exc:
+        msg = f"Security violation — command blocked: {exc}"
+        logger.warning(msg)
+        await ctx.error(msg)
+        return msg
+
     from .safe_mode import get_safe_mode_manager
 
     # Resolve the target first so a bad/missing device is reported clearly and

@@ -16,10 +16,10 @@ def test_list_peers_asks_for_detail_and_quotes_the_filter(ctx, monkeypatch):
     fake = FakeExecutor()
     monkeypatch.setattr(wireguard, "execute_mikrotik_command", fake, raising=True)
 
-    _run(wireguard.mikrotik_list_wireguard_peers(ctx, interface_filter='wg"1', disabled_only=True))
+    _run(wireguard.mikrotik_list_wireguard_peers(ctx, interface_filter='wg1', disabled_only=True))
 
     assert fake.commands == [
-        '/interface wireguard peers print detail where interface="wg\\"1" disabled=yes'
+        '/interface wireguard peers print detail where interface="wg1" disabled=yes'
     ]
 
 

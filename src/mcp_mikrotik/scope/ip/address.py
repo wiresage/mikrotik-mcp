@@ -1,6 +1,7 @@
 from typing import Optional
 
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE, DESTRUCTIVE, annotate
@@ -19,6 +20,10 @@ async def mikrotik_add_ip_address(
     device: Optional[str] = None
 ) -> str:
     """Adds an IP address to an interface on the MikroTik device."""
+    validate_field(address, V.IP_CIDR, "address")
+    validate_field(interface, V.INTERFACE_NAME, "interface")
+    validate_field(network, V.IP_CIDR, "network")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Adding IP address: address={address}, interface={interface}")
 
     # Build the command
@@ -59,6 +64,9 @@ async def mikrotik_list_ip_addresses(
     device: Optional[str] = None
 ) -> str:
     """Lists IP addresses on the MikroTik device."""
+    validate_field(interface_filter, V.INTERFACE_NAME, "interface_filter")
+    validate_field(address_filter, V.IP_CIDR, "address_filter")
+    validate_field(network_filter, V.IP_CIDR, "network_filter")
     await ctx.info(f"Listing IP addresses with filters: interface={interface_filter}, address={address_filter}")
 
     # Build the command
@@ -90,6 +98,7 @@ async def mikrotik_list_ip_addresses(
 @mcp.tool(name="get_ip_address", annotations=annotate(READ, "Get IP Address"))
 async def mikrotik_get_ip_address(ctx: Context, address_id: str, device: Optional[str] = None) -> str:
     """Gets detailed information about a specific IP address by ID or address value."""
+    validate_field(address_id, V.COMMENT, "address_id")
     await ctx.info(f"Getting IP address details: address_id={address_id}")
 
     # Try to find by ID first, then by address
@@ -109,6 +118,7 @@ async def mikrotik_get_ip_address(ctx: Context, address_id: str, device: Optiona
 @mcp.tool(name="remove_ip_address", annotations=annotate(DESTRUCTIVE, "Remove IP Address"))
 async def mikrotik_remove_ip_address(ctx: Context, address_id: str, device: Optional[str] = None) -> str:
     """Removes an IP address from the MikroTik device by ID or address value."""
+    validate_field(address_id, V.COMMENT, "address_id")
     await ctx.info(f"Removing IP address: address_id={address_id}")
 
     menu = "/ip address"
