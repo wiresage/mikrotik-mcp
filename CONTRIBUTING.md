@@ -17,6 +17,7 @@ src/mcp_mikrotik/
 ├── app.py          # MCPServer instance, ToolAnnotation constants, one import per area
 ├── config.py       # Configuration (pydantic-settings, CLI args, env vars)
 ├── configured_mcp_server.py  # Read-only filtering, sensitive hiding, IP allowlist
+├── connection_pool.py  # Opt-in SSH connection reuse (MIKROTIK_CONNECTION_REUSE)
 ├── connector.py    # Runs one command over SSH (fresh per call, or pooled with MIKROTIK_CONNECTION_REUSE)
 ├── http_security.py  # IP allowlist for the HTTP transports
 ├── inventory.py    # Multi-device inventory

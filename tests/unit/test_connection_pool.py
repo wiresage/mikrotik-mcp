@@ -17,6 +17,7 @@ from mcp_mikrotik.connection_pool import ConnectionPoolManager, DevicePool
 class FakeTransport:
     def __init__(self):
         self.active = True
+        self.silent = False       # a link that went quiet: still "active", never answers
         self.keepalive = None
 
     def is_active(self):
@@ -24,6 +25,11 @@ class FakeTransport:
 
     def set_keepalive(self, seconds):
         self.keepalive = seconds
+
+    def open_session(self, timeout=None):
+        if self.silent:
+            raise TimeoutError("Timeout opening channel.")
+        return type("Channel", (), {"close": lambda self: None})()
 
 
 class FakeParamikoClient:
@@ -43,6 +49,13 @@ class FakeClient:
         self.commands = []
         self.disconnected = False
         self.fail = None
+        self.channel = None
+
+    def open_channel(self, timeout):
+        self.channel = self.client.transport.open_session(timeout)
+
+    def close_channel(self):
+        self.channel = None
 
     def execute_command(self, command):
         self.commands.append(command)
@@ -255,3 +268,46 @@ def test_device_pool_is_per_device(inventory, monkeypatch):
 
     assert len(inventory.opened) == 2
     assert first is not second
+
+
+def test_silent_connection_is_replaced_before_anything_is_sent(inventory, manager, monkeypatch):
+    monkeypatch.setattr("mcp_mikrotik.connection_pool.get_inventory", lambda: inventory)
+
+    with manager.session("hapAX3") as client:
+        client.execute_command("a")
+    client.client.transport.silent = True
+
+    with manager.session("hapAX3") as client:
+        client.execute_command("b")
+
+    assert [c.commands for c in inventory.opened] == [["a"], ["b"]]
+    assert inventory.opened[0].disconnected is True
+
+
+def test_old_connection_is_replaced_even_if_never_idle(inventory, manager, monkeypatch):
+    """A disabled or downgraded router user must not keep its access for as long as calls keep coming."""
+    monkeypatch.setattr("mcp_mikrotik.connection_pool.get_inventory", lambda: inventory)
+    monkeypatch.setattr("mcp_mikrotik.connection_pool.MAX_CONNECTION_AGE", 0.05)
+
+    with manager.session("hapAX3"):
+        pass
+    time.sleep(0.1)
+    with manager.session("hapAX3"):
+        pass
+
+    assert len(inventory.opened) == 2
+
+
+def test_idle_connection_is_closed_without_another_call(inventory, monkeypatch):
+    monkeypatch.setattr("mcp_mikrotik.connection_pool.get_inventory", lambda: inventory)
+    monkeypatch.setattr("mcp_mikrotik.connection_pool.REAP_INTERVAL", 0.01)
+    manager = ConnectionPoolManager(size=1, idle_timeout=0.05, keepalive=0)
+
+    with manager.session("hapAX3"):
+        pass
+    deadline = time.monotonic() + 5
+    while not inventory.opened[0].disconnected and time.monotonic() < deadline:
+        time.sleep(0.01)
+    manager.close_all()
+
+    assert inventory.opened[0].disconnected is True

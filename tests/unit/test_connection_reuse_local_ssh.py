@@ -169,3 +169,21 @@ def test_concurrent_burst_keeps_one_login(monkeypatch, inventory, router):
     assert not errors
     assert results == ["mikrotik-output\r\n"] * 4
     assert len(router.connections) == 1
+
+
+def test_reused_connection_runs_each_command_on_one_channel(monkeypatch, inventory, router):
+    """The channel opened to check the connection is the one the command runs on."""
+    monkeypatch.setattr(config.mikrotik_config, "connection_reuse", True)
+    connection_pool.reset_connection_pool()
+    opened = []
+    original = paramiko.Transport.open_session
+    monkeypatch.setattr(
+        paramiko.Transport, "open_session",
+        lambda self, *args, **kwargs: opened.append(1) or original(self, *args, **kwargs),
+    )
+
+    for command in ("a", "b", "c"):
+        assert connector._execute_sync(command) == "mikrotik-output\r\n"
+
+    assert len(opened) == 3
+    assert router.connections[0].commands == ["a", "b", "c"]

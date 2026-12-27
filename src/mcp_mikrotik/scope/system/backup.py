@@ -1,6 +1,6 @@
 from typing import Literal, Optional, List
 from ...app import mcp, READ, WRITE, DANGEROUS, annotate
-from ...connector import execute_mikrotik_command, download_file_sync, upload_file_sync
+from ...connector import execute_mikrotik_command, download_file_sync, run_blocking, upload_file_sync
 from ... import config
 from mcp.server.mcpserver import Context
 import asyncio
@@ -238,7 +238,7 @@ async def mikrotik_upload_file(
 
     # Push the bytes to the device over SFTP.
     try:
-        await asyncio.to_thread(upload_file_sync, filename, content, device)
+        await run_blocking(upload_file_sync, filename, content, device)
     except Exception as e:
         return f"Failed to upload file '{filename}': {str(e)}"
 

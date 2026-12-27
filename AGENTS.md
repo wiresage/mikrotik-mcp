@@ -33,6 +33,7 @@ src/mcp_mikrotik/
   server.py                entry point (CLI parsing, transport selection)
   config.py                pydantic-settings: MIKROTIK_* env vars, CLI flags, inventory parsing
   connector.py             execute_mikrotik_command(): one SSH connection per command, pooled when reuse is enabled
+  connection_pool.py       opt-in SSH connection reuse (MIKROTIK_CONNECTION_REUSE)
   inventory.py             multi-device inventory
   mikrotik_ssh_client.py   low-level SSH client (paramiko)
   configured_mcp_server.py --read-only filtering, sensitive-hiding wrapper, IP allowlist

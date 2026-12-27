@@ -5,11 +5,11 @@ each one.  Tools pass a device ``title`` down to the connector, which asks the
 inventory to open a connection to the matching device and runs the command over
 it.
 
-Connections are **never pooled or shared**.  Every call gets a brand-new
+By default connections are not pooled: every call gets a brand-new
 ``MikroTikSSHClient`` that is closed as soon as the command finishes, so
-concurrent MCP sessions are fully isolated from one another: one session
-disconnecting, timing out or failing to authenticate cannot disturb a command
-another session is running against the same device.
+concurrent MCP sessions are fully isolated from one another.  With
+``MIKROTIK_CONNECTION_REUSE``, :mod:`.connection_pool` keeps the connections
+opened here and lends each to one command at a time.
 """
 
 import json
@@ -117,10 +117,8 @@ class Inventory:
     ) -> MikroTikSSHClient:
         """Open and return a **new** SSH connection to the resolved device.
 
-        Connections are deliberately not pooled.  Sharing one client between
-        concurrent MCP sessions would make them share a fate — a disconnect,
-        timeout or dropped transport in one session would break a command
-        another session was running — so every caller gets its own.
+        This method never hands out an existing client: reuse, when enabled,
+        is the job of :mod:`.connection_pool`.
 
         ``terminal_width`` appends RouterOS's console login option
         ``+<n>w`` to the user name, so tables are laid out for ``n`` columns

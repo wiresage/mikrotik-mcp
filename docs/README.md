@@ -5,6 +5,7 @@ Complete documentation for MikroTik MCP.
 ## Getting Started
 
 - **[Installation](getting-started/installation.md)** - Install MikroTik MCP
+- **[Connection reuse](getting-started/connection-reuse.md)** - Fewer SSH logins in the router's log
 - **[Testing](getting-started/testing.md)** - Run unit and integration tests
 - **[Context Length Optimization](getting-started/context-optimization.md)** - Reduce token usage for local LLMs
 

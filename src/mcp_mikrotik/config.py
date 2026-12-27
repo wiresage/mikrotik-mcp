@@ -127,10 +127,10 @@ class MikrotikConfig(BaseSettings):
     mcp: McpServerSettings = McpServerSettings()
 
     # ── SSH connection reuse (opt-in) ─────────────────────────────────────
-    # Off by default: upstream opens one connection per command and closes it,
-    # which isolates concurrent clients but costs a login per call. Switching
-    # this on keeps a small pool per device, so the router's `account` log shows
-    # one line per reconnect instead of two per command. See connection_pool.py.
+    # Off by default: a connection per command isolates concurrent clients but
+    # costs a login each time. Switching this on keeps a small pool per device,
+    # so the router's `account` log records reconnects, not every command.
+    # See connection_pool.py.
     connection_reuse: bool = False
     pool_size: int = 1
     idle_timeout: float = 300.0

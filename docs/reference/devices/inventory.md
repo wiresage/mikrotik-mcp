@@ -183,8 +183,9 @@ setup.
 
 ## Connections are per command
 
-Every command opens its own SSH connection to the target device and closes it
-when the command finishes. Connections are never pooled or shared.
+By default every command opens its own SSH connection to the target device and
+closes it when the command finishes, without pooling or sharing. To keep and reuse
+connections instead, see [Connection reuse](../../getting-started/connection-reuse.md).
 
 This matters when more than one client session talks to the same server
 process: a shared connection would mean shared fate, so one session
