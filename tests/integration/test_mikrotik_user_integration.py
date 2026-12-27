@@ -76,10 +76,12 @@ def mikrotik_container():
     # About one boot in five wedges after RouterOS prints its version banner and never answers on
     # SSH (issue #143, "residual ~20%"). Waiting longer does not help, so give each container a
     # fixed time to come up and start a fresh one if it does not.
+    # Match the Compose lab, including its fallback for an empty override.
+    image = os.getenv("ROUTEROS_IMAGE") or "evilfreelancer/docker-routeros:latest"
     container = None
     for attempt in range(1, BOOT_ATTEMPTS + 1):
         candidate = (
-            DockerContainer("evilfreelancer/docker-routeros:latest")
+            DockerContainer(image)
             .with_exposed_ports(22)
             .with_kwargs(**kwargs)
         )
