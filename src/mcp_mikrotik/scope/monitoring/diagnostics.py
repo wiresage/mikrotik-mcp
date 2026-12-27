@@ -1,7 +1,6 @@
 """Bounded diagnostic commands: ping, traceroute, torch, quick packet capture and CPU profile.
 
-None of these change the configuration, so they are annotated READ and stay available with
-``--read-only``. They do need RouterOS policies beyond ``read``: ``test`` for ping and traceroute,
+Only the CPU profile stays available with ``--read-only``. They do need RouterOS policies beyond ``read``: ``test`` for ping and traceroute,
 ``sniff`` for torch and the packet sniffer (and ``read`` for all of them). A refusal from the router
 ("not enough permissions") is returned as is.
 
@@ -110,7 +109,7 @@ async def _run(ctx: Context, what: str, cmd: str, device: Optional[str], last_fr
     return f"{what.upper()} RESULT:\n\n{_truncate(text)}"
 
 
-@mcp.tool(name="ping", annotations=annotate(_DIAG, "Ping"))
+@mcp.tool(name="ping", exclude_read_only=True, annotations=annotate(_DIAG, "Ping"))
 async def mikrotik_ping(
     ctx: Context,
     address: str,
@@ -163,7 +162,7 @@ async def mikrotik_ping(
     return await _run(ctx, "ping", " ".join(parts), device, last_frame=False)
 
 
-@mcp.tool(name="traceroute", annotations=annotate(_DIAG, "Traceroute"))
+@mcp.tool(name="traceroute", exclude_read_only=True, annotations=annotate(_DIAG, "Traceroute"))
 async def mikrotik_traceroute(
     ctx: Context,
     address: str,
@@ -212,7 +211,7 @@ async def mikrotik_traceroute(
     return await _run(ctx, "traceroute", " ".join(parts), device, last_frame=True)
 
 
-@mcp.tool(name="torch", annotations=annotate(_DIAG, "Torch"))
+@mcp.tool(name="torch", exclude_read_only=True, annotations=annotate(_DIAG, "Torch"))
 async def mikrotik_torch(
     ctx: Context,
     interface: str,
@@ -266,7 +265,7 @@ async def mikrotik_torch(
                       quiet=f"No traffic matched on {interface} during the {seconds} seconds.")
 
 
-@mcp.tool(name="sniff_packets", annotations=annotate(_DIAG, "Quick Packet Capture"))
+@mcp.tool(name="sniff_packets", exclude_read_only=True, annotations=annotate(_DIAG, "Quick Packet Capture"))
 async def mikrotik_sniff_packets(
     ctx: Context,
     interface: Optional[str] = None,

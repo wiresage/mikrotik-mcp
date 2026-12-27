@@ -90,3 +90,5 @@ from mcp_mikrotik.scope import (  # noqa: F401, E402
     users,
     vpn,
 )
+
+mcp.validate_read_only_catalogue()

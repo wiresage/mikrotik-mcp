@@ -16,13 +16,44 @@ SENSITIVE_TOOLS = frozenset({"download_file", "generate_wireguard_client_config"
 class ConfiguredMCPServer(MCPServer):
     """Apply configured catalogue and response policies to MCP tools."""
 
-    def tool(self, *args, **kwargs):
-        annotations = kwargs.get("annotations")
-        if config.mikrotik_config.read_only and not (
-            annotations and annotations.read_only_hint
-        ):
-            return lambda fn: fn
+    def __init__(self, *args, **kwargs):
+        self._read_only = config.mikrotik_config.read_only
+        self._declared_reads = set()
+        super().__init__(*args, **kwargs)
+
+    def add_tool(self, fn, name=None, title=None, description=None, annotations=None, *args, **kwargs):
+        if self._read_only:
+            if not annotations or annotations.read_only_hint is not True:
+                return
+            name = name or fn.__name__
+            if (
+                annotations.idempotent_hint is not True
+                or annotations.open_world_hint is not False
+                or annotations.destructive_hint is True
+            ):
+                raise ValueError(f"Unsafe read-only annotations for {name}")
+            if name in self._declared_reads or self._tool_manager.get_tool(name):
+                raise ValueError(f"Duplicate read-only tool: {name}")
+            self._declared_reads.add(name)
+        super().add_tool(fn, name, title, description, annotations, *args, **kwargs)
+
+    def validate_read_only_catalogue(self):
+        if not self._read_only:
+            return
+        registered = {tool.name for tool in self._tool_manager.list_tools()}
+        expected = config.mikrotik_config.read_only_tools
+        if not registered or registered != self._declared_reads:
+            raise ValueError("Read-only catalogue is empty or differs from declared tools")
+        if expected is not None and registered != expected:
+            raise ValueError(
+                f"Read-only catalogue mismatch: missing={sorted(expected - registered)}, "
+                f"unexpected={sorted(registered - expected)}"
+            )
+
+    def tool(self, *args, exclude_read_only=False, **kwargs):
         name = kwargs.get("name") or (args[0] if args else None)
+        if self._read_only and exclude_read_only:
+            return lambda fn: fn
         if config.mikrotik_config.sensitive_hiding and name in SENSITIVE_TOOLS:
             return lambda fn: fn
 
@@ -73,6 +104,14 @@ class ConfiguredMCPServer(MCPServer):
         return sensitive_decorator
 
     async def call_tool(self, name, arguments, context=None):
+        if self._read_only:
+            tool = self._tool_manager.get_tool(name)
+            if tool is None or name not in self._declared_reads:
+                raise ToolError(f"Unknown tool: {name}")
+            unexpected = arguments.keys() - tool.parameters.get("properties", {})
+            if unexpected:
+                raise ToolError(f"Unexpected arguments for {name}: {sorted(unexpected)}")
+
         if not config.mikrotik_config.sensitive_hiding:
             return await super().call_tool(name, arguments, context)
 

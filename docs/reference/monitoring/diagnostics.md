@@ -1,9 +1,9 @@
 # Diagnostics
 
 Bounded diagnostic commands run on the router: ping, traceroute, torch, a quick
-packet capture and a CPU profile. None of them changes the configuration, so
-all are annotated READ and stay available with `--read-only`. The four that
-reach outside the router or observe live traffic are also marked open-world.
+packet capture and a CPU profile. Only the CPU profile is available with
+`--read-only`. The four tools that reach outside the router or observe live
+traffic are marked open-world.
 
 They need RouterOS user policies beyond `read`:
 
