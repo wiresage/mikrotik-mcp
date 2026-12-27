@@ -71,7 +71,8 @@ review and idea.
      the pull requests #206 to #221, also still open. tdabasinskas is here for
      pull request #225, since merged, and WatchDogsDev for pull request #239,
      still open. DmitryBondarenko is here for pull request #249, which fixes safe mode. CatalinGB is here
-     for pull request #280, which adds SSH connection reuse. -->
+     for pull request #280, which adds SSH connection reuse. sergiobuilds is here
+     for pull request #309, which lets the integration tests use ROUTEROS_IMAGE. -->
 <p>
 <a href="https://github.com/jeff-nasseri" title="jeff-nasseri"><img src="https://avatars.githubusercontent.com/u/57312476?s=72" width="72" height="72" alt="jeff-nasseri" /></a>
 <a href="https://github.com/goto1134" title="goto1134"><img src="https://avatars.githubusercontent.com/u/9569795?s=72" width="72" height="72" alt="goto1134" /></a>
@@ -94,6 +95,7 @@ review and idea.
 <a href="https://github.com/WatchDogsDev" title="WatchDogsDev"><img src="https://avatars.githubusercontent.com/u/29868640?s=72" width="72" height="72" alt="WatchDogsDev" /></a>
 <a href="https://github.com/DmitryBondarenko" title="DmitryBondarenko"><img src="https://avatars.githubusercontent.com/u/9249846?s=72" width="72" height="72" alt="DmitryBondarenko" /></a>
 <a href="https://github.com/CatalinGB" title="CatalinGB"><img src="https://avatars.githubusercontent.com/u/6442256?s=72" width="72" height="72" alt="CatalinGB" /></a>
+<a href="https://github.com/sergiobuilds" title="sergiobuilds"><img src="https://avatars.githubusercontent.com/u/252875119?s=72" width="72" height="72" alt="sergiobuilds" /></a>
 </p>
 
 Contributions of every kind are welcome: code, bug reports, documentation and
