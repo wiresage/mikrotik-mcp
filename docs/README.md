@@ -31,7 +31,7 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 - **[Routing](reference/routing/README.md)** - Route Management
 - **[System](reference/system/README.md)** - [System](reference/system/info.md) · [Scheduler](reference/system/scheduler.md) · [Backup](reference/system/backup.md)
 - **[Users](reference/users/README.md)** - User Management
-- **[VPN](reference/vpn/README.md)** - IPsec VPN Status
+- **[VPN](reference/vpn/README.md)** - [IPsec](reference/vpn/ipsec.md) · [PPP and VPN tunnels](reference/vpn/ppp.md)
 
 ## Examples
 
@@ -45,6 +45,7 @@ Complete tool documentation, organized by feature area ([full index](reference/R
 
 - **[Contributing Guide](../CONTRIBUTING.md)** - Learn how to contribute
 - **[Project Structure](../CONTRIBUTING.md#project-structure)** - How the code, tests and reference docs are organized by feature area
+- **[Agent Memory](agent-memory.md)** - The `agent-memory` branch: the maintainer agent's notes on this project, not part of the software
 - **[API Coverage](api-coverage.md)** - List of implemented and planned RouterOS features
 
 ## Learning Resources

@@ -56,7 +56,7 @@ area with a single module the `README.md` is the page itself. See
 - **[IP Address](ip/address.md)** - IPv4 Address Management
 - **[IPv6 Address](ip/ipv6-address.md)** - IPv6 Address Management
 - **[IP Pool](ip/pool.md)** - IP Pool Management
-- **[Neighbors](ip/neighbors.md)** - ARP and IPv6 Neighbor Discovery
+- **[Neighbors](ip/neighbors.md)** - ARP, IPv6 Neighbors and MNDP/CDP/LLDP Neighbor Discovery
 - **[IP Services](ip/services.md)** - Management Services Exposure
 
 ### [Monitoring](monitoring/README.md)
@@ -79,6 +79,7 @@ area with a single module the `README.md` is the page itself. See
 - **[Scheduler](system/scheduler.md)** - Scheduled Tasks and Scripts
 - **[Backup](system/backup.md)** - Backup and Export Management
 - **[Certificates](system/certificates.md)** - Certificates, ACME and CRL
+- **[NTP & Clock](system/ntp.md)** - NTP Client and Server, Time Zone
 
 ### [Users](users/README.md)
 
@@ -86,4 +87,5 @@ area with a single module the `README.md` is the page itself. See
 
 ### [VPN](vpn/README.md)
 
-- **[IPsec](vpn/README.md)** - IPsec VPN Status
+- **[IPsec](vpn/ipsec.md)** - IPsec VPN Status
+- **[PPP and VPN tunnels](vpn/ppp.md)** - PPP Accounts, Active Sessions, SSTP, OpenVPN and L2TP Clients and Servers

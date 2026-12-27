@@ -5,6 +5,7 @@ Creates a NAT rule on MikroTik device.
 - Parameters:
   - `chain` (required): Chain type ("srcnat" or "dstnat")
   - `action` (required): Action type
+  - `jump_target` (optional): Chain to jump to; required with `action="jump"`, refused with any other action
   - `src_address` (optional): Source address
   - `dst_address` (optional): Destination address
   - `src_port` (optional): Source port
@@ -54,6 +55,7 @@ Updates an existing NAT rule.
 - Parameters:
   - `rule_id` (required): Rule ID
   - All parameters from `create_nat_rule` except `place_before` (optional); use `move_nat_rule` to change the position
+  - `jump_target` cannot be cleared (a jump rule always has a target): change `action` to stop jumping
 - Example:
   ```
   update_nat_rule(rule_id="*1", comment="Updated NAT rule")

@@ -6,6 +6,12 @@ from .._shared.quoting import ros_quoted
 from .._shared.selectors import _ID_RE, item_at_position, move_to_position, resolve_item_id
 from .._shared.results import refused
 
+# What RouterOS 7.24 and 7.25 accept as `reject-with` in /ip firewall filter; anything else is refused.
+RejectWith = Literal[
+    "icmp-network-unreachable", "icmp-host-unreachable", "icmp-port-unreachable", "icmp-protocol-unreachable",
+    "icmp-net-prohibited", "icmp-host-prohibited", "icmp-admin-prohibited", "tcp-reset",
+]
+
 async def _resolve_filter_rule_id(rule_id: str, ctx: Context, device: Optional[str]) -> Optional[str]:
     return await resolve_item_id("/ip firewall filter", rule_id, ctx, device, execute_mikrotik_command)
 
@@ -15,6 +21,8 @@ async def mikrotik_create_filter_rule(
     ctx: Context,
     chain: Literal["input", "forward", "output"],
     action: Literal["accept", "drop", "reject", "jump", "log", "passthrough", "return", "tarpit", "fasttrack-connection"],
+    jump_target: Optional[str] = None,
+    reject_with: Optional[RejectWith] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -40,6 +48,7 @@ async def mikrotik_create_filter_rule(
     """Creates a firewall filter rule in the specified chain on the MikroTik device.
 
     Notes:
+        jump_target: target chain name when action="jump"
         connection_state: comma-separated e.g. "established,related,new,invalid"
         limit: RouterOS rate/burst string e.g. "10,5:packet" or "10/1s:packet"
         tcp_flags: RouterOS flag expression e.g. "syn,!ack"
@@ -48,9 +57,18 @@ async def mikrotik_create_filter_rule(
     """
     await ctx.info(f"Creating firewall filter rule: chain={chain}, action={action}")
 
+    if action == "jump" and not jump_target:
+        return "Failed to create firewall filter rule: jump_target is required when action='jump'."
+    if jump_target and action != "jump":
+        return "Failed to create firewall filter rule: jump_target only applies to action='jump'."
+    # RouterOS accepts reject-with on any action and hides it unless the action is reject.
+    if reject_with and action != "reject":
+        return "Failed to create firewall filter rule: reject_with only applies to action='reject'."
+
     has_match = any((
         src_address, dst_address, src_port, dst_port, protocol,
-        in_interface, out_interface, connection_state, connection_nat_state,
+        in_interface, out_interface, in_interface_list, out_interface_list,
+        connection_state, connection_nat_state,
         src_address_list, dst_address_list, limit, tcp_flags
     ))
     warning = "" if has_match else (
@@ -62,6 +80,11 @@ async def mikrotik_create_filter_rule(
 
     # Build the command
     cmd = f"/ip firewall filter add chain={chain} action={action}"
+
+    if jump_target:
+        cmd += f' jump-target="{ros_quoted(jump_target)}"'
+    if reject_with:
+        cmd += f" reject-with={reject_with}"
 
     # Add optional parameters
     if src_address:
@@ -226,6 +249,8 @@ async def mikrotik_update_filter_rule(
     rule_id: str,
     chain: Optional[str] = None,
     action: Optional[str] = None,
+    jump_target: Optional[str] = None,
+    reject_with: Optional[RejectWith] = None,
     src_address: Optional[str] = None,
     dst_address: Optional[str] = None,
     src_port: Optional[str] = None,
@@ -254,6 +279,8 @@ async def mikrotik_update_filter_rule(
         connection_state: comma-separated e.g. "established,related"
         limit: RouterOS rate string e.g. "10,5:packet"
         tcp_flags: RouterOS flag expression e.g. "syn,!ack"
+        jump_target: the chain a jump rule goes to; it cannot be cleared, change action instead.
+        reject_with: how a reject answers; it cannot be cleared, change action instead.
         Pass "" to clear an optional field (e.g. src_address="").
     """
     await ctx.info(f"Updating firewall filter rule: rule_id={rule_id}")
@@ -271,6 +298,16 @@ async def mikrotik_update_filter_rule(
         updates.append(f"chain={chain}")
     if action:
         updates.append(f"action={action}")
+    if jump_target is not None:
+        if jump_target == "":
+            # `!jump-target` is a syntax error on RouterOS 7.24 and 7.25: a jump rule always has a target.
+            return (
+                "Failed to update firewall filter rule: a jump rule cannot be left without a target; "
+                "change action to stop jumping."
+            )
+        updates.append(f'jump-target="{ros_quoted(jump_target)}"')
+    if reject_with is not None:
+        updates.append(f"reject-with={reject_with}")
     if src_address is not None:
         if src_address == "":
             updates.append("!src-address")
@@ -368,6 +405,14 @@ async def mikrotik_update_filter_rule(
         return f"Firewall filter rule with ID '{rule_id}' not found."
     if result.strip():
         return f"Failed to update firewall filter rule: {result.strip()}"
+
+    if reject_with:
+        # A rule whose action is not reject takes reject-with and hides it, so check that it stuck.
+        kept = await execute_mikrotik_command(
+            f'/ip firewall filter print count-only where .id={resolved} reject-with="{reject_with}"', ctx, device=device
+        )
+        if kept.strip() != "1":
+            return "Failed to update firewall filter rule: reject_with only applies to rules whose action is reject."
 
     # Get the updated rule details
     details_cmd = f"/ip firewall filter print detail where .id={resolved}"

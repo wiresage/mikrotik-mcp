@@ -206,6 +206,35 @@ def test_remove_failures(device, ctx, answer, expected):
     assert _run(certificates.mikrotik_remove_certificate(ctx, name="web")) == expected
 
 
+def _issued(ca, *names):
+    return {f'find where ca="{ca}"': "".join(f"issued={n}\r\n" for n in names)}
+
+
+def test_a_ca_that_issued_certificates_is_not_removed_by_accident(device, ctx):
+    """RouterOS 7.24 and 7.25 delete what a CA signed, keys included, when the CA is removed."""
+    device.answers.update(EXISTS | _issued("web", "server", "sub ca") | _issued("sub ca", "vpn"))
+    answer = _run(certificates.mikrotik_remove_certificate(ctx, name="web"))
+    assert answer.startswith("Failed to remove certificate: 'web' issued 'server', 'sub ca', 'vpn'.")
+    assert "remove_issued=true" in answer
+    assert not any("certificate remove" in c for c in device.commands)
+
+
+def test_remove_issued_removes_the_ca_and_names_what_went_with_it(device, ctx):
+    device.answers.update(_issued("web", "server") | {
+        'count-only where name="web"': ["1", "0"], 'count-only where name="server"': "0"})
+    answer = _run(certificates.mikrotik_remove_certificate(ctx, name="web", remove_issued=True))
+    assert answer == "Certificate 'web' removed successfully. RouterOS also removed what it had issued: 'server'."
+    assert '/certificate remove [find name="web"]' in device.commands
+
+
+@pytest.mark.parametrize("remove_issued", [False, True])
+def test_remove_stops_when_what_it_issued_cannot_be_read(device, ctx, remove_issued):
+    device.answers.update(EXISTS | {"find where ca=": NOT_PERMITTED})
+    answer = _run(certificates.mikrotik_remove_certificate(ctx, name="web", remove_issued=remove_issued))
+    assert answer.startswith("Failed to remove certificate: could not check") and NOT_PERMITTED in answer
+    assert not any("certificate remove" in c for c in device.commands)
+
+
 # --- ACME --------------------------------------------------------------------
 
 def _acme(ctx, **kwargs):

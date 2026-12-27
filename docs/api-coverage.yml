@@ -96,6 +96,8 @@ sections:
       - /ip/route
       - /ip/route/cache
       - /ip/arp
+      - /ip/neighbor
+      - /ip/neighbor/discovery-settings
       - /ip/service
       - /ip/ipsec/installed-sa
       - /ip/ipsec/active-peers
@@ -134,6 +136,18 @@ sections:
       - /user/active
       - /user/ssh-keys
 
+  - title: PPP and VPN
+    menus:
+      - /ppp/secret
+      - /ppp/active
+      - /ppp/profile
+      - /interface/sstp-client
+      - /interface/ovpn-client
+      - /interface/l2tp-client
+      - /interface/sstp-server/server
+      - /interface/ovpn-server/server
+      - /interface/l2tp-server/server
+
   - title: System
     menus:
       - /system/resource
@@ -152,7 +166,9 @@ sections:
       - /certificate/crl
       - /system/identity
       - /system/logging
-      - /system/ntp
+      - /system/ntp/client
+      - /system/ntp/client/servers
+      - /system/ntp/server
       - /system/note
       - /system/resource/cpu
       - /system/resource/hardware
@@ -1077,15 +1093,14 @@ menus:
     title: IPv4 firewall filter
     section: IP
     notes: >-
-      The IPv4 create_filter_rule action list includes jump but the tool has no
-      jump_target parameter; the IPv6 tool does. Action is otherwise covered.
+      Action is covered including jump-target.
       Advanced matchers and action options not exposed by the tools are
       recorded in accepted_gaps.
     commands:
       add:
-        status: partial
+        status: implemented
         tools: [create_filter_rule]
-        params: [chain, action, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, in-interface-list, out-interface-list, connection-state, connection-nat-state, src-address-list, dst-address-list, limit, tcp-flags, comment, disabled, log, log-prefix, place-before]
+        params: [chain, action, jump-target, reject-with, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, in-interface-list, out-interface-list, connection-state, connection-nat-state, src-address-list, dst-address-list, limit, tcp-flags, comment, disabled, log, log-prefix, place-before]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1107,7 +1122,6 @@ menus:
           - ingress-priority
           - ipsec-policy
           - ipv4-options
-          - jump-target
           - layer7-protocol
           - nth
           - out-bridge-port
@@ -1121,7 +1135,6 @@ menus:
           - psd
           - random
           - realm
-          - reject-with
           - routing-mark
           - src-address-type
           - src-mac-address
@@ -1130,7 +1143,6 @@ menus:
           - tls-host
           - tos
           - ttl
-        notes: jump_target is missing for action="jump".
       print:
         status: implemented
         tools: [list_filter_rules, get_filter_rule]
@@ -1138,7 +1150,7 @@ menus:
       set:
         status: implemented
         tools: [update_filter_rule]
-        params: [chain, action, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, in-interface-list, out-interface-list, connection-state, connection-nat-state, src-address-list, dst-address-list, limit, tcp-flags, comment, disabled, log, log-prefix]
+        params: [chain, action, jump-target, reject-with, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, in-interface-list, out-interface-list, connection-state, connection-nat-state, src-address-list, dst-address-list, limit, tcp-flags, comment, disabled, log, log-prefix]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1160,7 +1172,6 @@ menus:
           - ingress-priority
           - ipsec-policy
           - ipv4-options
-          - jump-target
           - layer7-protocol
           - nth
           - out-bridge-port
@@ -1174,7 +1185,6 @@ menus:
           - psd
           - random
           - realm
-          - reject-with
           - routing-mark
           - src-address-type
           - src-mac-address
@@ -1203,7 +1213,7 @@ menus:
       add:
         status: implemented
         tools: [create_nat_rule]
-        params: [chain, action, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, to-addresses, to-ports, comment, disabled, log, log-prefix, place-before]
+        params: [chain, action, jump-target, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, to-addresses, to-ports, comment, disabled, log, log-prefix, place-before]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1226,7 +1236,6 @@ menus:
           - ingress-priority
           - ipsec-policy
           - ipv4-options
-          - jump-target
           - layer7-protocol
           - limit
           - nth
@@ -1265,7 +1274,7 @@ menus:
       set:
         status: implemented
         tools: [update_nat_rule]
-        params: [chain, action, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, to-addresses, to-ports, comment, disabled, log, log-prefix]
+        params: [chain, action, jump-target, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, to-addresses, to-ports, comment, disabled, log, log-prefix]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1288,7 +1297,6 @@ menus:
           - ingress-priority
           - ipsec-policy
           - ipv4-options
-          - jump-target
           - layer7-protocol
           - limit
           - nth
@@ -1481,6 +1489,29 @@ menus:
         params: [address, mac-address, interface, status]
         accepted_gaps: [published]
 
+  /ip/neighbor:
+    title: IP neighbors
+    section: IP
+    notes: Read-only view of the neighbors found by MNDP, CDP and LLDP.
+    commands:
+      print:
+        status: implemented
+        tools: [list_discovered_neighbors, get_discovered_neighbor]
+        params: [interface, identity, mac-address, discovered-by]
+
+  /ip/neighbor/discovery-settings:
+    title: Neighbor discovery settings
+    section: IP
+    commands:
+      print:
+        status: implemented
+        tools: [get_neighbor_discovery_settings]
+      set:
+        status: implemented
+        tools: [update_neighbor_discovery_settings]
+        params: [discover-interface-list, discover-interval, protocol, mode, lldp-med]
+        accepted_gaps: [add-dns-entries, add-dns-entries-suffix, dying-gasp, lldp-mac-phy-config, lldp-max-frame-size, lldp-med-net-policy-vlan, lldp-vlan-info]
+
   /ip/service:
     title: IP services
     section: IP
@@ -1594,6 +1625,186 @@ menus:
         params: [name]
         accepted_gaps: [auth-algorithms, enc-algorithms, lifetime, pfs-group]
 
+  /ppp/secret:
+    title: PPP secrets
+    section: PPP and VPN
+    notes: A secret is unique by name and service, so the tools ask for the service when a name is shared by two accounts. Passwords are never returned.
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_secrets, get_ppp_secret]
+        params: [service, name]
+      add:
+        status: implemented
+        tools: [create_ppp_secret]
+        params: [name, password, service, profile, local-address, remote-address, comment, disabled]
+        accepted_gaps: [caller-id, routes, ipv6-routes, remote-ipv6-prefix, limit-bytes-in, limit-bytes-out, copy-from]
+      set:
+        status: implemented
+        tools: [update_ppp_secret]
+        params: [numbers, password, service, profile, local-address, remote-address, comment, disabled]
+        accepted_gaps: [name, caller-id, routes, ipv6-routes, remote-ipv6-prefix, limit-bytes-in, limit-bytes-out]
+      remove:
+        status: implemented
+        tools: [remove_ppp_secret]
+        params: [numbers]
+
+  /ppp/active:
+    title: Active PPP sessions
+    section: PPP and VPN
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_active, get_ppp_active]
+        params: [service, name]
+      remove:
+        status: implemented
+        tools: [disconnect_ppp_session]
+        params: [numbers]
+
+  /ppp/profile:
+    title: PPP profiles
+    section: PPP and VPN
+    notes: Read-only view; profiles are not created or changed.
+    commands:
+      print:
+        status: implemented
+        tools: [list_ppp_profiles]
+      add:
+        status: planned
+      set:
+        status: planned
+      remove:
+        status: planned
+
+  /interface/sstp-client:
+    title: SSTP client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [certificate, verify-server-certificate, verify-server-address-from-certificate, authentication, pfs, tls-version, ciphers, add-sni, http-proxy, proxy-port, keepalive-timeout, add-default-route, dial-on-demand, max-mtu, max-mru, mrru, copy-from, default-route-distance]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [name, certificate, verify-server-certificate, verify-server-address-from-certificate, authentication, pfs, tls-version, ciphers, add-sni, http-proxy, proxy-port, keepalive-timeout, add-default-route, dial-on-demand, max-mtu, max-mru, mrru, default-route-distance]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/ovpn-client:
+    title: OpenVPN client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [certificate, verify-server-certificate, mode, protocol, auth, cipher, tls-version, use-peer-dns, add-default-route, route-nopull, max-mtu, mac-address, copy-from, disconnect-notify]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, port, profile, comment, disabled]
+        accepted_gaps: [name, certificate, verify-server-certificate, mode, protocol, auth, cipher, tls-version, use-peer-dns, add-default-route, route-nopull, max-mtu, mac-address, disconnect-notify]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/l2tp-client:
+    title: L2TP client
+    section: PPP and VPN
+    notes: Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled. The L2TP client has no port setting.
+    commands:
+      print:
+        status: implemented
+        tools: [list_vpn_clients]
+      monitor:
+        status: implemented
+        tools: [monitor_vpn_client]
+        params: [numbers]
+      add:
+        status: implemented
+        tools: [create_vpn_client]
+        params: [name, connect-to, user, password, profile, comment, disabled]
+        accepted_gaps: [use-ipsec, ipsec-secret, keepalive-timeout, use-peer-dns, allow-fast-path, add-default-route, dial-on-demand, allow, max-mtu, max-mru, mrru, random-source-port, l2tp-proto-version, l2tpv3-digest-hash, l2tpv3-circuit-id, l2tpv3-cookie-length, copy-from, default-route-distance, src-address]
+      set:
+        status: implemented
+        tools: [update_vpn_client]
+        params: [numbers, connect-to, user, password, profile, comment, disabled]
+        accepted_gaps: [name, use-ipsec, ipsec-secret, keepalive-timeout, use-peer-dns, allow-fast-path, add-default-route, dial-on-demand, allow, max-mtu, max-mru, mrru, random-source-port, l2tp-proto-version, l2tpv3-digest-hash, l2tpv3-circuit-id, l2tpv3-cookie-length, default-route-distance, src-address]
+      remove:
+        status: implemented
+        tools: [remove_vpn_client]
+        params: [numbers]
+
+  /interface/sstp-server/server:
+    title: SSTP server
+    section: PPP and VPN
+    notes: One settings block. Enabling it opens a listening port.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [enabled, port, default-profile, certificate]
+        accepted_gaps: [max-mtu, max-mru, mrru, keepalive-timeout, authentication, verify-client-certificate, pfs, tls-version, ciphers]
+
+  /interface/ovpn-server/server:
+    title: OpenVPN servers
+    section: PPP and VPN
+    notes: On RouterOS 7 a list of named servers, none by default. The tools read and change a named server; adding and removing servers is not exposed.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+        params: [name]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [numbers, disabled, port, default-profile, certificate]
+        accepted_gaps: [name, mode, protocol, netmask, mac-address, max-mtu, keepalive-timeout, require-client-certificate, tls-version, auth, cipher, reneg-sec, redirect-gateway, push-routes, push-routes-ipv6, enable-tun-ipv6, tun-server-ipv6, ipv6-prefix-len, vrf, user-auth-method, comment]
+      add:
+        status: planned
+      remove:
+        status: planned
+
+  /interface/l2tp-server/server:
+    title: L2TP server
+    section: PPP and VPN
+    notes: One settings block with no port or certificate setting (it listens on UDP 1701). Enabling it opens that port.
+    commands:
+      print:
+        status: implemented
+        tools: [get_vpn_server_settings]
+      set:
+        status: implemented
+        tools: [update_vpn_server_settings]
+        params: [enabled, default-profile]
+        accepted_gaps: [use-ipsec, ipsec-secret, max-mtu, max-mru, mrru, authentication, keepalive-timeout, max-sessions, caller-id-type, one-session-per-host, allow-fast-path, l2tpv3-circuit-id, l2tpv3-cookie-length, l2tpv3-digest-hash, accept-pseudowire-type, accept-proto-version, l2tpv3-ether-interface-list]
+
   /ipv6/address:
     title: IPv6 address
     section: IPv6
@@ -1653,7 +1864,7 @@ menus:
       add:
         status: implemented
         tools: [create_ipv6_filter_rule]
-        params: [chain, action, jump-target, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, connection-state, src-address-list, dst-address-list, src-address-type, dst-address-type, icmp-options, hop-limit, headers, limit, tcp-flags, comment, disabled, log, log-prefix, place-before]
+        params: [chain, action, jump-target, reject-with, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, connection-state, src-address-list, dst-address-list, src-address-type, dst-address-type, icmp-options, hop-limit, headers, limit, tcp-flags, comment, disabled, log, log-prefix, place-before]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1681,7 +1892,6 @@ menus:
           - port
           - priority
           - random
-          - reject-with
           - routing-mark
           - src-mac-address
           - tcp-mss
@@ -1695,7 +1905,7 @@ menus:
       set:
         status: implemented
         tools: [update_ipv6_filter_rule]
-        params: [chain, action, jump-target, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, connection-state, src-address-list, dst-address-list, src-address-type, dst-address-type, icmp-options, hop-limit, headers, limit, tcp-flags, comment, disabled, log, log-prefix]
+        params: [chain, action, jump-target, reject-with, src-address, dst-address, src-port, dst-port, protocol, in-interface, out-interface, connection-state, src-address-list, dst-address-list, src-address-type, dst-address-type, icmp-options, hop-limit, headers, limit, tcp-flags, comment, disabled, log, log-prefix]
         accepted_gaps:
           - address-list
           - address-list-timeout
@@ -1723,7 +1933,6 @@ menus:
           - port
           - priority
           - random
-          - reject-with
           - routing-mark
           - src-mac-address
           - tcp-mss
@@ -2071,6 +2280,11 @@ menus:
         status: implemented
         tools: [get_system_clock]
         accepted_gaps: [date, time, time-zone-autodetect, time-zone-name]
+      set:
+        status: implemented
+        tools: [update_system_clock]
+        params: [time-zone-name, time-zone-autodetect]
+        accepted_gaps: [date, time]
 
   /system/clock/manual:
     title: Manual clock settings
@@ -2102,9 +2316,8 @@ menus:
     title: Package update
     section: System
     notes: >-
-      The print tool reads the stored update status; channel, check-certificate,
-      ip-version and mode are not exposed. check-for-updates and download are
-      planned.
+      check-for-updates and download are exposed; channel, check-certificate,
+      ip-version and mode are not.
     manual_paths: [/system/package/update, /system/package/update/check-for-updates, /system/package/update/download]
     commands:
       print:
@@ -2112,10 +2325,12 @@ menus:
         tools: [get_system_package_update]
         accepted_gaps: [channel, check-certificate, ip-version, mode]
       check-for-updates:
-        status: planned
+        status: implemented
+        tools: [check_system_package_update]
         accepted_gaps: [fetch-changelog]
       download:
-        status: planned
+        status: implemented
+        tools: [download_system_package_update]
         accepted_gaps: [ignore-missing]
 
   /system/scheduler:
@@ -2243,16 +2458,51 @@ menus:
       remove:
         status: planned
 
-  /system/ntp:
-    title: NTP
+  /system/ntp/client:
+    title: NTP client
     section: System
-    notes: Not implemented. The manual documents client and server as separate pages.
-    manual_paths: [/system/ntp/client, /system/ntp/server]
+    notes: The upstream servers are managed under /system/ntp/client/servers, not through the servers argument of set.
     commands:
       print:
-        status: planned
+        status: implemented
+        tools: [get_ntp_status, get_ntp_client_settings, check_clock_sync]
+      set:
+        status: implemented
+        tools: [update_ntp_client]
+        params: [enabled, mode, vrf]
+        accepted_gaps: [servers]
+
+  /system/ntp/client/servers:
+    title: NTP client servers
+    section: System
+    commands:
+      add:
+        status: implemented
+        tools: [add_ntp_server]
+        params: [address, iburst, min-poll, max-poll]
+        accepted_gaps: [auth-key, comment, copy-from, disabled]
+      print:
+        status: implemented
+        tools: [get_ntp_client_settings]
       set:
         status: planned
+      remove:
+        status: implemented
+        tools: [remove_ntp_server]
+        params: [numbers]
+
+  /system/ntp/server:
+    title: NTP server
+    section: System
+    commands:
+      print:
+        status: implemented
+        tools: [get_ntp_server_settings]
+      set:
+        status: implemented
+        tools: [update_ntp_server]
+        params: [enabled, broadcast, multicast, manycast, use-local-clock, local-clock-stratum]
+        accepted_gaps: [auth-key, broadcast-addresses, vrf]
 
   /system/note:
     title: System note
@@ -3011,6 +3261,7 @@ server_tools:
   monitor_wireless_interface:
     kind: command
     note: Monitors real-time wireless interface status.
+
 excluded:
   - menu: /routing/bgp
     reason: Requires a dedicated routing scope.
@@ -3054,8 +3305,6 @@ excluded:
     reason: PPPoE client configuration is out of scope.
   - menu: /interface/lte
     reason: LTE configuration is out of scope.
-  - menu: /ppp
-    reason: PPP/PPPoE server management is out of scope.
   - menu: /radius
     reason: RADIUS client management is out of scope.
   - menu: /user-manager
@@ -3141,18 +3390,10 @@ excluded:
     reason: IPIP tunnels are out of scope.
   - menu: /interface/ipipv6
     reason: IPIPv6 tunnels are out of scope.
-  - menu: /interface/l2tp-client
-    reason: L2TP client configuration is out of scope.
   - menu: /interface/l2tp-ether
     reason: L2TP Ether interfaces are out of scope.
-  - menu: /interface/l2tp-server
-    reason: L2TP server configuration is out of scope.
   - menu: /interface/mesh
     reason: Mesh wireless configuration is out of scope.
-  - menu: /interface/ovpn-client
-    reason: OpenVPN client configuration is out of scope.
-  - menu: /interface/ovpn-server
-    reason: OpenVPN server configuration is out of scope.
   - menu: /interface/ppp-client
     reason: PPP client configuration is out of scope.
   - menu: /interface/ppp-server
@@ -3165,10 +3406,6 @@ excluded:
     reason: PPTP server configuration is out of scope.
   - menu: /interface/pwr-line
     reason: Power-line interfaces are out of scope.
-  - menu: /interface/sstp-client
-    reason: SSTP client configuration is out of scope.
-  - menu: /interface/sstp-server
-    reason: SSTP server configuration is out of scope.
   - menu: /interface/vpls
     reason: VPLS is out of scope.
   - menu: /interface/w60g

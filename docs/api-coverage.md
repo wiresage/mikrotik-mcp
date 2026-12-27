@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 207/371 in-scope commands implemented (56%) · **Partial:** 7 · **Planned:** 149 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 266/425 in-scope commands implemented (63%) · **Partial:** 6 · **Planned:** 145 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -323,9 +323,9 @@ it does not prove runtime correctness on every RouterOS version.
 - [x] **DNS cache** (`/ip/dns/cache`)
   - [x] `print` — `get_dns_cache`
   - [x] `flush` — `flush_dns_cache`
-- [ ] **IPv4 firewall filter** (`/ip/firewall/filter`)
-  - The IPv4 create_filter_rule action list includes jump but the tool has no jump_target parameter; the IPv6 tool does. Action is otherwise covered. Advanced matchers and action options not exposed by the tools are recorded in accepted_gaps.
-  - [ ] `add` — `create_filter_rule` — partial — jump_target is missing for action="jump".
+- [x] **IPv4 firewall filter** (`/ip/firewall/filter`)
+  - Action is covered including jump-target. Advanced matchers and action options not exposed by the tools are recorded in accepted_gaps.
+  - [x] `add` — `create_filter_rule`
   - [x] `print` — `list_filter_rules`, `get_filter_rule`
   - [x] `set` — `update_filter_rule`
   - [x] `remove` — `remove_filter_rule`
@@ -383,6 +383,12 @@ it does not prove runtime correctness on every RouterOS version.
 - [x] **ARP table** (`/ip/arp`)
   - Read-only view.
   - [x] `print` — `list_arp_entries`
+- [x] **IP neighbors** (`/ip/neighbor`)
+  - Read-only view of the neighbors found by MNDP, CDP and LLDP.
+  - [x] `print` — `list_discovered_neighbors`, `get_discovered_neighbor`
+- [x] **Neighbor discovery settings** (`/ip/neighbor/discovery-settings`)
+  - [x] `print` — `get_neighbor_discovery_settings`
+  - [x] `set` — `update_neighbor_discovery_settings`
 - [x] **IP services** (`/ip/service`)
   - Read-only view of the management services.
   - [x] `print` — `list_ip_services`
@@ -532,6 +538,59 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `remove` — `remove_user_ssh_key`
   - [x] `import` — `set_user_ssh_keys`
 
+## PPP and VPN
+
+- [x] **PPP secrets** (`/ppp/secret`)
+  - A secret is unique by name and service, so the tools ask for the service when a name is shared by two accounts. Passwords are never returned.
+  - [x] `add` — `create_ppp_secret`
+  - [x] `print` — `list_ppp_secrets`, `get_ppp_secret`
+  - [x] `set` — `update_ppp_secret`
+  - [x] `remove` — `remove_ppp_secret`
+- [x] **Active PPP sessions** (`/ppp/active`)
+  - [x] `print` — `list_ppp_active`, `get_ppp_active`
+  - [x] `remove` — `disconnect_ppp_session`
+- [ ] **PPP profiles** (`/ppp/profile`)
+  - Read-only view; profiles are not created or changed.
+  - [ ] `add` — not implemented
+  - [x] `print` — `list_ppp_profiles`
+  - [ ] `set` — not implemented
+  - [ ] `remove` — not implemented
+- [x] **SSTP client** (`/interface/sstp-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **OpenVPN client** (`/interface/ovpn-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **L2TP client** (`/interface/l2tp-client`)
+  - Outgoing tunnel interfaces. A new interface is created disabled by RouterOS unless told otherwise, so the tool always sends disabled. The L2TP client has no port setting.
+  - [x] `add` — `create_vpn_client`
+  - [x] `print` — `list_vpn_clients`
+  - [x] `set` — `update_vpn_client`
+  - [x] `remove` — `remove_vpn_client`
+  - [x] `monitor` — `monitor_vpn_client`
+- [x] **SSTP server** (`/interface/sstp-server/server`)
+  - One settings block. Enabling it opens a listening port.
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+- [ ] **OpenVPN servers** (`/interface/ovpn-server/server`)
+  - On RouterOS 7 a list of named servers, none by default. The tools read and change a named server; adding and removing servers is not exposed.
+  - [ ] `add` — not implemented
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+  - [ ] `remove` — not implemented
+- [x] **L2TP server** (`/interface/l2tp-server/server`)
+  - One settings block with no port or certificate setting (it listens on UDP 1701). Enabling it opens that port.
+  - [x] `print` — `get_vpn_server_settings`
+  - [x] `set` — `update_vpn_server_settings`
+
 ## System
 
 - [x] **System resource** (`/system/resource`)
@@ -544,6 +603,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `set` — not implemented
 - [x] **System clock** (`/system/clock`)
   - [x] `print` — `get_system_clock`
+  - [x] `set` — `update_system_clock`
 - [ ] **Manual clock settings** (`/system/clock/manual`)
   - Not implemented. Manual GMT offset and daylight-saving settings are not exposed.
   - [ ] `print` — not implemented
@@ -552,11 +612,11 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `print` — `get_system_routerboard`
 - [x] **System packages** (`/system/package`)
   - [x] `print` — `list_system_packages`
-- [ ] **Package update** (`/system/package/update`)
-  - The print tool reads the stored update status; channel, check-certificate, ip-version and mode are not exposed. check-for-updates and download are planned.
+- [x] **Package update** (`/system/package/update`)
+  - check-for-updates and download are exposed; channel, check-certificate, ip-version and mode are not.
   - [x] `print` — `get_system_package_update`
-  - [ ] `check-for-updates` — not implemented
-  - [ ] `download` — not implemented
+  - [x] `check-for-updates` — `check_system_package_update`
+  - [x] `download` — `download_system_package_update`
 - [x] **Schedulers** (`/system/scheduler`)
   - Read-only view; scheduler creation and editing are not exposed.
   - [x] `print` — `list_schedulers`
@@ -591,10 +651,18 @@ it does not prove runtime correctness on every RouterOS version.
   - [ ] `print` — not implemented
   - [ ] `set` — not implemented
   - [ ] `remove` — not implemented
-- [ ] **NTP** (`/system/ntp`)
-  - Not implemented. The manual documents client and server as separate pages.
-  - [ ] `print` — not implemented
+- [x] **NTP client** (`/system/ntp/client`)
+  - The upstream servers are managed under /system/ntp/client/servers, not through the servers argument of set.
+  - [x] `print` — `get_ntp_status`, `get_ntp_client_settings`, `check_clock_sync`
+  - [x] `set` — `update_ntp_client`
+- [ ] **NTP client servers** (`/system/ntp/client/servers`)
+  - [x] `add` — `add_ntp_server`
+  - [x] `print` — `get_ntp_client_settings`
   - [ ] `set` — not implemented
+  - [x] `remove` — `remove_ntp_server`
+- [x] **NTP server** (`/system/ntp/server`)
+  - [x] `print` — `get_ntp_server_settings`
+  - [x] `set` — `update_ntp_server`
 - [ ] **System note** (`/system/note`)
   - Not implemented.
   - [ ] `print` — not implemented
@@ -700,7 +768,6 @@ These tools do not map to a single RouterOS menu command.
 | `/interface/vxlan` | VXLAN is out of scope. |
 | `/interface/pppoe-client` | PPPoE client configuration is out of scope. |
 | `/interface/lte` | LTE configuration is out of scope. |
-| `/ppp` | PPP/PPPoE server management is out of scope. |
 | `/radius` | RADIUS client management is out of scope. |
 | `/user-manager` | User Manager is out of scope. |
 | `/ip/cloud` | MikroTik cloud services are out of scope. |
@@ -743,20 +810,14 @@ These tools do not map to a single RouterOS menu command.
 | `/interface/gre6` | GRE6 tunnels are out of scope. |
 | `/interface/ipip` | IPIP tunnels are out of scope. |
 | `/interface/ipipv6` | IPIPv6 tunnels are out of scope. |
-| `/interface/l2tp-client` | L2TP client configuration is out of scope. |
 | `/interface/l2tp-ether` | L2TP Ether interfaces are out of scope. |
-| `/interface/l2tp-server` | L2TP server configuration is out of scope. |
 | `/interface/mesh` | Mesh wireless configuration is out of scope. |
-| `/interface/ovpn-client` | OpenVPN client configuration is out of scope. |
-| `/interface/ovpn-server` | OpenVPN server configuration is out of scope. |
 | `/interface/ppp-client` | PPP client configuration is out of scope. |
 | `/interface/ppp-server` | PPP server configuration is out of scope. |
 | `/interface/pppoe-server` | PPPoE server configuration is out of scope. |
 | `/interface/pptp-client` | PPTP client configuration is out of scope. |
 | `/interface/pptp-server` | PPTP server configuration is out of scope. |
 | `/interface/pwr-line` | Power-line interfaces are out of scope. |
-| `/interface/sstp-client` | SSTP client configuration is out of scope. |
-| `/interface/sstp-server` | SSTP server configuration is out of scope. |
 | `/interface/vpls` | VPLS is out of scope. |
 | `/interface/w60g` | 60 GHz wireless interfaces are out of scope. |
 | `/interface/xfrm` | XFRM interfaces are out of scope. |

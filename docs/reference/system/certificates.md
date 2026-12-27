@@ -72,6 +72,11 @@ export_certificate(name="web", file_name="web", export_passphrase="...", type="p
 `update_certificate` renames a certificate or sets whether it is trusted. `remove_certificate` deletes it together with
 its private key.
 
+RouterOS deletes everything a CA signed on the router together with that CA: the certificates it issued, the ones those
+issued, and all their private keys. `remove_certificate` therefore refuses such a CA and names what would go with it;
+pass `remove_issued=True` to remove them all. Removing an imported CA that the router never signed with leaves other
+certificates alone.
+
 ```
 update_certificate(name="web", new_name="web-old", trusted=False)
 remove_certificate(name="web-old")
