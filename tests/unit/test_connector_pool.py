@@ -1,5 +1,7 @@
 """Connector integration with the opt-in connection pool."""
 
+import asyncio
+
 import pytest
 from pydantic import ValidationError
 
@@ -73,35 +75,44 @@ def test_pooled_execution_discards_on_failure(reuse, inventory):
     assert inventory.opened[1].commands == ["after"]
 
 
-def test_pre_send_retry_replaces_a_dead_transport(monkeypatch):
-    class StubPool:
-        def __init__(self):
-            self.checkouts = []
-            self.checkins = []
-            self.dead = FakeClient()
-            self.dead.client.transport.active = False
-            self.live = FakeClient()
+def test_failed_login_does_not_use_up_or_add_pool_slots(reuse, inventory, monkeypatch):
+    connect = inventory.connect
 
-        def checkout(self, title, terminal_width=None):
-            self.checkouts.append((title, terminal_width))
-            return ("pool", self.dead if len(self.checkouts) == 1 else self.live)
+    def refused(title=None, terminal_width=None):
+        raise ConnectionError("refused")
 
-        def checkin(self, pool, client, *, healthy):
-            self.checkins.append((client, healthy))
+    monkeypatch.setattr(inventory, "connect", refused)
+    for _ in range(3):
+        with pytest.raises(ConnectionError, match="refused"):
+            connector._execute_sync("a")
+    monkeypatch.setattr(inventory, "connect", connect)
 
-        def is_alive(self, client):
-            return client.client.transport.active
+    assert connector._execute_sync("b") == "ran b"
 
-    stub = StubPool()
-    monkeypatch.setattr(config.mikrotik_config, "connection_reuse", True)
-    monkeypatch.setattr(connector, "get_connection_pool", lambda: stub)
-    monkeypatch.setattr(connector, "get_inventory", lambda: FakeInventory())
 
-    assert connector._execute_sync("a") == "ran a"
-    assert len(stub.checkouts) == 2
-    assert stub.checkins[0] == (stub.dead, False)
-    assert stub.live.commands == ["a"]
-    assert stub.dead.commands == []
+@pytest.mark.parametrize("call", ["command", "upload"])
+def test_call_cancelled_while_waiting_is_never_sent(reuse, inventory, call):
+    async def scenario():
+        pool = connection_pool.get_connection_pool()
+        with pool.session():                    # the only connection is busy
+            if call == "command":
+                waiting = connector.run_blocking(connector._execute_sync, "write")
+            else:
+                waiting = connector.run_blocking(connector.upload_file_sync, "remote.txt", b"data")
+            task = asyncio.create_task(waiting)
+            await asyncio.sleep(0.1)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        await asyncio.sleep(0.2)               # its thread now gets the connection
+
+    asyncio.run(scenario())
+
+    assert len(inventory.opened) == 1
+    assert inventory.opened[0].commands == []
+    assert inventory.opened[0].uploaded == []
+    assert connector._execute_sync("next") == "ran next"
+    assert len(inventory.opened) == 1           # the untouched connection went back into the pool
 
 
 def test_download_and_upload_use_the_pool(reuse, inventory):

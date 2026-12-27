@@ -142,13 +142,29 @@ class MikroTikSSHClient:
             self.client = None
             return False
 
+    def open_channel(self, timeout: float) -> None:
+        """Open the channel for the next command ahead of time; raises if the device does not answer in ``timeout``."""
+        self.channel = self.client.get_transport().open_session(timeout=timeout)
+
+    def close_channel(self) -> None:
+        """Close a channel opened ahead of time that no command used."""
+        channel, self.channel = self.channel, None
+        if channel is not None:
+            channel.close()
+
     def execute_command(self, command: str) -> str:
         """Execute a command on MikroTik device using exec_command."""
         if not self.client:
             raise Exception("Not connected to MikroTik device")
 
         try:
-            stdin, stdout, stderr = self.client.exec_command(command, timeout=self.command_timeout)
+            channel, self.channel = self.channel, None
+            if channel is None:
+                _, stdout, stderr = self.client.exec_command(command, timeout=self.command_timeout)
+            else:
+                channel.settimeout(self.command_timeout)
+                channel.exec_command(command)
+                stdout, stderr = channel.makefile("rb"), channel.makefile_stderr("rb")
 
             output = self._decode_output(stdout.read())
             error = self._decode_output(stderr.read())
