@@ -132,3 +132,5 @@ The `SafeModeManager` singleton uses a threading lock internally. Concurrent too
 ## Connector Integration
 
 When safe mode is active, `execute_mikrotik_command` in `connector.py` automatically detects the active session and routes commands through `SafeModeManager.execute()` instead of opening a new per-command SSH connection. No change to individual tool implementations is required.
+
+A command that has not finished within `MIKROTIK_COMMAND_TIMEOUT` is reported as an error. It may still be running on the router, so check the configuration before retrying it.

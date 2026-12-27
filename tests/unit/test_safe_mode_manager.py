@@ -476,6 +476,47 @@ def test_execute_returns_a_runtime_error_without_waiting_for_the_timeout(
     assert time.monotonic() - started < 5
 
 
+def test_execute_returns_an_unrecognised_runtime_error_without_waiting_for_the_timeout(
+    monkeypatch, single_device_inventory
+):
+    """'no such item' matches no known error wording; the prompt ends the read."""
+    cmd = "/ip address remove *FF"
+    sim = ConsoleSim(responses={cmd: RuntimeError("no such item")})
+    mgr = _sim_manager(monkeypatch, sim)
+
+    started = time.monotonic()
+    out = mgr.execute(cmd)
+
+    assert out == "no such item"
+    assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize("printed", [
+    "",                                                         # a slow write
+    "1 10.0.0.1 1ms\r\n",                                       # a long read
+    "\r\n[admin@RouterA-NL] <SAFE> > ",                         # only a redraw
+    "1 10.0.0.1 1ms\r\n[admin@RouterA-NL] <SAFE> > \r\n2 10.0.0.2 1ms\r\n",
+])
+def test_execute_raises_when_the_command_is_still_running_at_the_timeout(
+    monkeypatch, single_device_inventory, printed
+):
+    """Silence from a write means success, so a timeout must not look like it."""
+    sim = ConsoleSim()
+    mgr = _sim_manager(monkeypatch, sim)
+    monkeypatch.setattr(safe_mode_mod.config.mikrotik_config, "command_timeout", 0.5)
+
+    def unfinished_run(line):
+        begin = re.match(r':put "([^"]*)"', line).group(1)
+        return sim._echo(line) + begin + "\r\n" + printed
+
+    sim._run = unfinished_run
+
+    started = time.monotonic()
+    with pytest.raises(RuntimeError, match="did not finish within the timeout"):
+        mgr.execute("/import file-name=big.rsc")
+    assert time.monotonic() - started < 5       # the configured timeout applies
+
+
 def test_execute_returns_a_parse_error(monkeypatch, single_device_inventory):
     sim = ConsoleSim()
     mgr = _sim_manager(monkeypatch, sim)
