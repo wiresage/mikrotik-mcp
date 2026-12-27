@@ -3,6 +3,7 @@ import hashlib
 import io
 import logging
 import socket
+import time
 from typing import Optional
 
 import paramiko
@@ -142,16 +143,60 @@ class MikroTikSSHClient:
             self.client = None
             return False
 
-    def execute_command(self, command: str) -> str:
+    def execute_command(self, command: str, max_output_bytes: Optional[int] = None) -> str:
         """Execute a command on MikroTik device using exec_command."""
         if not self.client:
             raise Exception("Not connected to MikroTik device")
+        if max_output_bytes is not None and max_output_bytes < 1:
+            raise ValueError("max_output_bytes must be positive")
 
         try:
             stdin, stdout, stderr = self.client.exec_command(command, timeout=self.command_timeout)
 
-            output = self._decode_output(stdout.read())
-            error = self._decode_output(stderr.read())
+            if max_output_bytes is None:
+                output = self._decode_output(stdout.read())
+                error = self._decode_output(stderr.read())
+            else:
+                output_bytes = bytearray()
+                error_bytes = bytearray()
+                channel = stdout.channel
+                channel.settimeout(0.25)
+                last_activity = time.monotonic()
+                truncated = False
+                while True:
+                    received = False
+                    for ready, receiver, target in (
+                        (channel.recv_ready, channel.recv, output_bytes),
+                        (channel.recv_stderr_ready, channel.recv_stderr, error_bytes),
+                    ):
+                        if not ready():
+                            continue
+                        remaining = max_output_bytes - len(output_bytes) - len(error_bytes)
+                        chunk = receiver(min(4096, remaining + 1))
+                        if not chunk:
+                            continue
+                        received = True
+                        last_activity = time.monotonic()
+                        target.extend(chunk[:remaining])
+                        if len(chunk) > remaining:
+                            truncated = True
+                            channel.close()
+                            break
+                    if truncated:
+                        break
+                    if channel.exit_status_ready() and not channel.recv_ready() and not channel.recv_stderr_ready():
+                        break
+                    if channel.closed:
+                        break
+                    if not received:
+                        if time.monotonic() - last_activity >= self.command_timeout:
+                            raise socket.timeout
+                        time.sleep(0.01)
+                output = self._decode_output(bytes(output_bytes))
+                error = self._decode_output(bytes(error_bytes))
+                if truncated:
+                    marker = f"\n... output truncated at {max_output_bytes} bytes"
+                    output = output + marker if output else error + marker
 
             if error and not output:
                 return error

@@ -1,5 +1,9 @@
 # MikroTik MCP - Learning Resources & Examples
 
+## Engineering plans
+
+- [RouterOS `/container` assessment and roadmap](container-roadmap.md) — current project status, target capability scope, priorities and implementation slices.
+
 Welcome to the MikroTik MCP (Model Context Protocol) learning hub! This repository contains comprehensive resources, practical examples, and tutorials to help network engineers and developers leverage AI-powered network management with MikroTik devices.
 
 ## 📚 What is MikroTik MCP?

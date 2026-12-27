@@ -41,6 +41,7 @@ def _execute_sync(
     device: Optional[str] = None,
     redact: Optional[Sequence[str]] = None,
     terminal_width: Optional[int] = None,
+    max_output_bytes: Optional[int] = None,
 ) -> str:
     """Execute a MikroTik command over a fresh SSH connection (blocking).
 
@@ -53,7 +54,10 @@ def _execute_sync(
 
     extra = {"terminal_width": terminal_width} if terminal_width else {}
     with inventory.session(target.title, **extra) as client:
-        result = client.execute_command(command)
+        if max_output_bytes is None:
+            result = client.execute_command(command)
+        else:
+            result = client.execute_command(command, max_output_bytes=max_output_bytes)
 
     logger.info("Command result: %r", _shown(result, redact))
     return result
@@ -85,6 +89,7 @@ async def execute_mikrotik_command(
     device: Optional[str] = None,
     redact: Optional[Sequence[str]] = None,
     terminal_width: Optional[int] = None,
+    max_output_bytes: Optional[int] = None,
 ) -> str:
     """Execute a MikroTik command on the selected device and return the output.
 
@@ -119,6 +124,10 @@ async def execute_mikrotik_command(
 
     safe_mgr = get_safe_mode_manager(target.title)
     if safe_mgr.is_active:
+        if max_output_bytes is not None:
+            message = "Error: bounded-output commands are unavailable while Safe Mode is active."
+            await ctx.error(message)
+            return message
         await ctx.info(_shown(f"Executing on '{target.title}' (safe mode): {command}", redact))
         try:
             result = await asyncio.to_thread(safe_mgr.execute, command)
@@ -128,6 +137,8 @@ async def execute_mikrotik_command(
         await ctx.info(_shown(f"Executing on '{target.title}': {command}", redact))
         try:
             extra = {"terminal_width": terminal_width} if terminal_width else {}
+            if max_output_bytes is not None:
+                extra["max_output_bytes"] = max_output_bytes
             result = await asyncio.to_thread(_execute_sync, command, target.title, redact, **extra)
         except ConnectionError as e:
             result = f"Error: {str(e)}"

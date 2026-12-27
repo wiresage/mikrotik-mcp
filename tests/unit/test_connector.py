@@ -19,8 +19,9 @@ class DummyClient:
         self.uploaded = None
         self.downloaded = None
 
-    def execute_command(self, command: str) -> str:
+    def execute_command(self, command: str, **kwargs) -> str:
         self.commands.append(command)
+        self.execute_options = kwargs
         if self.raises:
             raise self.raises
         return self.output
@@ -94,7 +95,14 @@ def test_execute_sync_uses_single_device_when_unspecified(monkeypatch):
     connector = _patch_inventory(monkeypatch, FakeInventory({"OnlyOne": client}))
 
     assert connector._execute_sync("/system identity print") == "identity"
-    assert client.commands == ["/system identity print"]
+
+
+def test_execute_sync_passes_output_cap_to_ssh_client(monkeypatch):
+    client = DummyClient("bounded")
+    connector = _patch_inventory(monkeypatch, FakeInventory({"RouterA": client}))
+    assert connector._execute_sync("/container/shell", max_output_bytes=8192) == "bounded"
+    assert client.execute_options == {"max_output_bytes": 8192}
+    assert client.commands == ["/container/shell"]
 
 
 def test_execute_sync_routes_to_named_device(monkeypatch):

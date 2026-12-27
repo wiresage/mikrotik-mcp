@@ -44,7 +44,14 @@ TARGETED = ("update_", "remove_", "enable_", "disable_", "move_", "disconnect_",
 ID_PARAM = re.compile(r"(_id|^id)$")
 PREFERRED_OPTIONS = ("comment", "disabled")
 # Values that pass a tool's own validation: with the generic "test" the call stops before the router and proves nothing.
-VALID = {"vlan_ids": "10", "action": "accept", "passphrase": "test-passphrase", "domain_names": ["router.example.com"]}
+VALID = {
+    "vlan_ids": "10",
+    "action": "accept",
+    "passphrase": "test-passphrase",
+    "domain_names": ["router.example.com"],
+    "dst": "/mnt/test",
+    "new_dst": "/mnt/other",
+}
 
 
 # What the two routers answer. Neither says that anything worked, so a tool that only repeats it is not caught by it.

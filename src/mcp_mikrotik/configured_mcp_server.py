@@ -10,7 +10,7 @@ from .http_security import IPAllowListMiddleware, parse_allowed_ips
 from .sensitive import SENSITIVE_PARAMETER_NAMES, SensitiveContext, redact_sensitive_data
 
 
-SENSITIVE_TOOLS = frozenset({"download_file", "generate_wireguard_client_config"})
+SENSITIVE_TOOLS = frozenset({"download_file", "generate_wireguard_client_config", "run_container_command"})
 
 
 class ConfiguredMCPServer(MCPServer):

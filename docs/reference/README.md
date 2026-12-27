@@ -10,6 +10,14 @@ area with a single module the `README.md` is the page itself. See
 
 ## Available Tool Categories
 
+### [Containers](container/README.md)
+
+- **[Containers](container/README.md)** - RouterOS container management
+- **[Container lifecycle](container/container.md)** - Discovery, creation, startup, stop and removal
+- **[Global settings](container/config.md)** - Registry, extraction directory, memory limit and credentials
+- **[Environment lists](container/envs.md)** - Variable list management with values hidden
+- **[Mount lists](container/mounts.md)** - Persistent RouterOS directory mounts
+
 ### [Devices](devices/README.md)
 
 - **[Inventory](devices/inventory.md)** - Managing multiple MikroTik devices
@@ -36,6 +44,7 @@ area with a single module the `README.md` is the page itself. See
 
 - **[Interfaces](interfaces/generic.md)** - All Interface Management (ethernet, bridge, PPPoE, SFP, LTE …)
 - **[VLAN](interfaces/vlan.md)** - VLAN Interface Management
+- **[VETH](interfaces/veth.md)** - Virtual Ethernet interfaces for containers
 - **[Bridge](interfaces/bridge.md)** - Bridge VLAN Table and Bridge Port PVID Management
 - **[WireGuard](interfaces/wireguard.md)** - WireGuard VPN Management
 - **[Wireless](interfaces/wireless.md)** - Wireless/WiFi Interface Management

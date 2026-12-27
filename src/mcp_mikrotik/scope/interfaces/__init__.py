@@ -6,6 +6,7 @@ from . import (  # noqa: F401
     generic,
     poe,
     vlan,
+    veth,
     wireguard,
     wireless,
 )
