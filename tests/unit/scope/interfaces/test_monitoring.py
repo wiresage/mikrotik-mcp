@@ -135,14 +135,16 @@ def test_names_routeros_allows_are_accepted(ctx, monkeypatch, name):
 
 
 @pytest.mark.parametrize("tool", ["mikrotik_enable_interface", "mikrotik_disable_interface"])
-def test_existence_check_quotes_the_name(ctx, monkeypatch, tool):
+def test_existence_check_rejects_injection_in_the_name(ctx, monkeypatch, tool):
     from mcp_mikrotik.scope.interfaces import generic as interfaces
+    from mcp_mikrotik.security import SecurityError
 
     fake = InterfacesFake()
     monkeypatch.setattr(interfaces, "execute_mikrotik_command", fake, raising=True)
 
-    _run(getattr(interfaces, tool)(ctx, name='x" ; /system reboot ; "'))
-    assert fake.commands[0] == '/interface print count-only where name="x\\" ; /system reboot ; \\""'
+    with pytest.raises(SecurityError):
+        _run(getattr(interfaces, tool)(ctx, name='x" ; /system reboot ; "'))
+    assert fake.commands == []
 
 
 @pytest.mark.parametrize("tool", ["mikrotik_monitor_interface_traffic", "mikrotik_monitor_ethernet_interface"])

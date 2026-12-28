@@ -1,6 +1,7 @@
 from typing import Literal, Optional
 from mcp.server.mcpserver import Context
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from .._shared.selectors import _ID_RE, resolve_item_id, item_count, item_at_position, move_to_position, has_item_rows
@@ -36,6 +37,14 @@ async def mikrotik_create_nat_rule(
         to_ports: single port or range e.g. "8080" or "8080-8090"
         place_before: rule number or ID (*N) to insert before e.g. "0" or "*3"
     """
+    validate_field(src_address, V.IP_CIDR, "src_address")
+    validate_field(dst_address, V.IP_CIDR, "dst_address")
+    validate_field(src_port, V.PORT_SPEC, "src_port")
+    validate_field(dst_port, V.PORT_SPEC, "dst_port")
+    validate_field(in_interface, V.INTERFACE_NAME, "in_interface")
+    validate_field(out_interface, V.INTERFACE_NAME, "out_interface")
+    validate_field(comment, V.COMMENT, "comment")
+    validate_field(log_prefix, V.LOG_PREFIX, "log_prefix")
     await ctx.info(f"Creating NAT rule: chain={chain}, action={action}")
 
     # Validate action based on chain
@@ -129,6 +138,9 @@ async def mikrotik_list_nat_rules(
     device: Optional[str] = None
 ) -> str:
     """Lists NAT rules on the MikroTik device."""
+    validate_field(src_address_filter, V.IP_CIDR, "src_address_filter")
+    validate_field(dst_address_filter, V.IP_CIDR, "dst_address_filter")
+    validate_field(interface_filter, V.INTERFACE_NAME, "interface_filter")
     await ctx.info(f"Listing NAT rules with filters: chain={chain_filter}, action={action_filter}")
 
     # Build the command
@@ -171,6 +183,7 @@ async def mikrotik_get_nat_rule(ctx: Context, rule_id: str, device: Optional[str
     Notes:
         rule_id: use the ID from list output e.g. "*1" or "0"
     """
+    validate_field(rule_id, V.ROUTEROS_ID, "rule_id")
     await ctx.info(f"Getting NAT rule details: rule_id={rule_id}")
 
     cmd = f"/ip firewall nat print detail where .id={rule_id}"
@@ -212,6 +225,15 @@ async def mikrotik_update_nat_rule(
         jump_target: the chain a jump rule goes to; it cannot be cleared, change action instead.
         Pass "" to clear an optional field.
     """
+    validate_field(rule_id, V.ROUTEROS_ID, "rule_id")
+    validate_field(src_address, V.IP_CIDR, "src_address")
+    validate_field(dst_address, V.IP_CIDR, "dst_address")
+    validate_field(src_port, V.PORT_SPEC, "src_port")
+    validate_field(dst_port, V.PORT_SPEC, "dst_port")
+    validate_field(in_interface, V.INTERFACE_NAME, "in_interface")
+    validate_field(out_interface, V.INTERFACE_NAME, "out_interface")
+    validate_field(comment, V.COMMENT, "comment")
+    validate_field(log_prefix, V.LOG_PREFIX, "log_prefix")
     await ctx.info(f"Updating NAT rule: rule_id={rule_id}")
 
     # Build the command

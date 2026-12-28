@@ -1,6 +1,7 @@
 import re
 from typing import Literal, Optional
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE_IDEMPOTENT, annotate
 from .._shared.quoting import ros_quoted
@@ -34,6 +35,7 @@ async def mikrotik_list_interfaces(
         name_filter: partial name match e.g. "ether" matches ether1, ether2 …
         stats: when True, prints cumulative byte and packet counters (RX-BYTE, TX-BYTE, RX-PACKET, TX-PACKET)
     """
+    validate_field(name_filter, V.INTERFACE_NAME, "name_filter")
     await ctx.info("Listing all interfaces")
 
     cmd = "/interface print stats" if stats else "/interface print"
@@ -67,6 +69,7 @@ async def mikrotik_get_interface(ctx: Context, name: str, device: Optional[str] 
     Notes:
         name: exact interface name e.g. "ether1", "bridge", "pppoe-out1", "wg0"
     """
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Getting interface details: name={name}")
 
     cmd = f'/interface print detail where name="{ros_quoted(name)}"'
@@ -127,6 +130,7 @@ async def mikrotik_enable_interface(ctx: Context, name: str, device: Optional[st
     Notes:
         name: exact interface name e.g. "ether1", "bridge", "pppoe-out1"
     """
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Enabling interface: name={name}")
     if await is_missing("/interface", f'name="{ros_quoted(name)}"', ctx, device, execute_mikrotik_command):
         return f"Interface '{name}' not found."
@@ -154,6 +158,7 @@ async def mikrotik_disable_interface(ctx: Context, name: str, device: Optional[s
     Notes:
         name: exact interface name e.g. "ether1", "bridge", "pppoe-out1"
     """
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Disabling interface: name={name}")
     if await is_missing("/interface", f'name="{ros_quoted(name)}"', ctx, device, execute_mikrotik_command):
         return f"Interface '{name}' not found."

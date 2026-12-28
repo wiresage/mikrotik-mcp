@@ -5,6 +5,7 @@ from mcp.server.mcpserver import Context
 
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from .._shared.quoting import ros_quoted
 from .._shared.selectors import has_item_rows
 from .._shared.results import refused
@@ -30,6 +31,10 @@ async def mikrotik_create_dhcp_server(
     Notes:
         lease_time: duration e.g. "1d", "12h", "30m", "1h30m"
     """
+    validate_field(name, V.INTERFACE_NAME, "name")
+    validate_field(interface, V.INTERFACE_NAME, "interface")
+    validate_field(lease_time, V.DURATION, "lease_time")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Creating DHCP server: name={name}, interface={interface}")
 
     # Build the command
@@ -72,6 +77,8 @@ async def mikrotik_list_dhcp_servers(
     device: Optional[str] = None
 ) -> str:
     """Lists DHCP servers on the MikroTik device."""
+    validate_field(name_filter, V.INTERFACE_NAME, "name_filter")
+    validate_field(interface_filter, V.INTERFACE_NAME, "interface_filter")
     await ctx.info(f"Listing DHCP servers with filters: name={name_filter}, interface={interface_filter}")
 
     # Build the command
@@ -206,6 +213,7 @@ async def mikrotik_list_dhcpv6_bindings(
 @mcp.tool(name="get_dhcp_server", annotations=annotate(READ, "Get DHCP Server"))
 async def mikrotik_get_dhcp_server(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Gets detailed information about a specific DHCP server."""
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Getting DHCP server details: name={name}")
 
     cmd = f'/ip dhcp-server print detail where name="{name}"'
@@ -231,6 +239,9 @@ async def mikrotik_create_dhcp_network(
     device: Optional[str] = None
 ) -> str:
     """Creates a DHCP network configuration (gateway, DNS, domain, etc.) on the MikroTik device."""
+    validate_field(network, V.IP_CIDR, "network")
+    validate_field(gateway, V.IP_CIDR, "gateway")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Creating DHCP network: network={network}, gateway={gateway}")
 
     # Build the command
@@ -372,6 +383,9 @@ async def mikrotik_create_dhcp_pool(
         ranges: hyphen-separated range(s) e.g. "192.168.1.1-192.168.1.100"
             Multiple ranges comma-separated: "10.0.0.1-10.0.0.50,10.0.0.100-10.0.0.120"
     """
+    validate_field(name, V.INTERFACE_NAME, "name")
+    validate_field(ranges, V.IP_RANGES, "ranges")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Creating DHCP pool: name={name}, ranges={ranges}")
 
     # Build the command
@@ -398,6 +412,7 @@ async def mikrotik_create_dhcp_pool(
 @mcp.tool(name="remove_dhcp_server", annotations=annotate(DESTRUCTIVE, "Remove DHCP Server"))
 async def mikrotik_remove_dhcp_server(ctx: Context, name: str, device: Optional[str] = None) -> str:
     """Removes a DHCP server from the MikroTik device."""
+    validate_field(name, V.INTERFACE_NAME, "name")
     await ctx.info(f"Removing DHCP server: name={name}")
 
     # First check if the server exists

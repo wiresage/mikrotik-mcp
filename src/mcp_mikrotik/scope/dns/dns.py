@@ -3,6 +3,7 @@ from typing import Optional, List
 from mcp.server.mcpserver import Context
 
 from ...connector import execute_mikrotik_command
+from ...security import V, validate_field
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from .._shared.quoting import ros_quoted
 from .._shared.selectors import _ID_RE, has_item_rows, resolve_item_id, item_count
@@ -23,6 +24,9 @@ async def mikrotik_set_dns_servers(
     device: Optional[str] = None
 ) -> str:
     """Sets DNS server configuration."""
+    for s in servers:
+        validate_field(s, V.HOSTNAME, "servers")
+    validate_field(doh_server, V.HOSTNAME, "doh_server")
     await ctx.info(f"Setting DNS servers: {', '.join(servers)}")
 
     # An empty list clears the servers, and it has to be written as an empty string: a bare `servers=` is read as the start of
@@ -98,6 +102,11 @@ async def mikrotik_add_dns_static(
         regexp: a regular expression the name must match. A regexp entry has no name, so ``name`` is
             ignored when ``regexp`` is given (RouterOS refuses both: "only name or regexp allowed").
     """
+    validate_field(name, V.HOSTNAME, "name")
+    validate_field(address, V.IP_CIDR, "address")
+    validate_field(cname, V.HOSTNAME, "cname")
+    validate_field(srv_target, V.HOSTNAME, "srv_target")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Adding static DNS entry: name={name}")
 
     cmd = "/ip dns static add" if regexp else f'/ip dns static add name="{name}"'
@@ -155,6 +164,8 @@ async def mikrotik_list_dns_static(
     device: Optional[str] = None
 ) -> str:
     """Lists static DNS entries."""
+    validate_field(name_filter, V.HOSTNAME, "name_filter")
+    validate_field(address_filter, V.IP_CIDR, "address_filter")
     await ctx.info(f"Listing static DNS entries with filters: name={name_filter}")
 
     cmd = "/ip dns static print detail"
@@ -184,6 +195,7 @@ async def mikrotik_list_dns_static(
 @mcp.tool(name="get_dns_static", annotations=annotate(READ, "Get DNS Static Entry"))
 async def mikrotik_get_dns_static(ctx: Context, entry_id: str, device: Optional[str] = None) -> str:
     """Gets details of a specific static DNS entry."""
+    validate_field(entry_id, V.ROUTEROS_ID, "entry_id")
     await ctx.info(f"Getting static DNS entry details: entry_id={entry_id}")
 
     cmd = f"/ip dns static print detail where .id={entry_id}"
@@ -215,6 +227,12 @@ async def mikrotik_update_dns_static(
     device: Optional[str] = None
 ) -> str:
     """Updates a static DNS entry."""
+    validate_field(entry_id, V.ROUTEROS_ID, "entry_id")
+    validate_field(name, V.HOSTNAME, "name")
+    validate_field(address, V.IP_CIDR, "address")
+    validate_field(cname, V.HOSTNAME, "cname")
+    validate_field(srv_target, V.HOSTNAME, "srv_target")
+    validate_field(comment, V.COMMENT, "comment")
     await ctx.info(f"Updating static DNS entry: entry_id={entry_id}")
 
     cmd = f"/ip dns static set {entry_id}"
@@ -412,6 +430,8 @@ async def mikrotik_test_dns_query(
     Notes:
         type: accepted values are A/ipv4, AAAA/ipv6, any, any6
     """
+    validate_field(name, V.HOSTNAME, "name")
+    validate_field(server, V.HOSTNAME, "server")
     await ctx.info(f"Testing DNS query: name={name}, type={type}")
 
     t = {"a": "ipv4", "aaaa": "ipv6"}.get(type.strip().lower(), type.strip().lower())

@@ -17,7 +17,7 @@ from mcp_mikrotik.scope._shared.quoting import ros_quoted
 from tests.conftest import FakeExecutor, make_dummy_value
 
 BS = chr(92)  # one backslash, written this way so the tests do not depend on how a backslash is escaped here
-NASTY = f'say "hi" {BS}b cost $5 [x]; café 日本\tend'
+NASTY = f'say "hi" {BS}b cost $5 [x] café 日本\tend'
 
 # scope module -> the parameters whose value is free text, and the RouterOS argument each one becomes
 MODULES = [
