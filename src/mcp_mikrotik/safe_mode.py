@@ -92,7 +92,8 @@ def _aborted(body: str) -> bool:
 
     That takes a message followed by a fresh prompt.  A prompt with nothing
     in front of it, or with output after it, is only a redraw: the command
-    may still be running.
+    may still be running.  After an error the real console draws that prompt
+    without its closing "> " (``[admin@X] <SAFE> ``), so that counts too.
     """
     error = _CONSOLE_ERROR_RE.search(body)
     if error and _PROMPT_HEAD_RE.search(body, error.end()):
@@ -100,7 +101,7 @@ def _aborted(body: str) -> bool:
     lines = [line.strip() for line in body.split('\n') if line.strip()]
     return (
         bool(lines)
-        and bool(_PROMPT_RE.match(lines[-1]))
+        and bool(_PROMPT_NOISE_RE.match(lines[-1]))
         and not _PROMPT_HEAD_RE.search(lines[0])
     )
 
@@ -437,15 +438,20 @@ class SafeModeManager:
         line (so BEGIN is missing too) and a runtime error ends the script.
         In both cases the console prints the error and a fresh prompt, which
         ends the read early instead of sitting out the timeout.  An error
-        whose wording is not recognised ends it once the console has also
-        been quiet for a moment, as the prompt could be a redraw.  With
+        whose wording is not recognised ends it once nothing new has appeared
+        for a moment, as the prompt could be a redraw.  With
         ``then_prompt`` the read also waits (briefly) for the prompt that
         follows END, which shows the console state after the command.
         """
         begin_re, end_re = _standalone(begin), _standalone(end)
         end_seen: Dict[str, float] = {}
+        # At a prompt the console re-sends ESC[c about every 1.5 s, so the channel
+        # never goes quiet. What does is the visible text.
+        visible = {"text": "", "since": 0.0}
 
-        def done(text: str, idle_for: float) -> bool:
+        def done(text: str, _idle_for: float) -> bool:
+            if text != visible["text"]:
+                visible.update(text=text, since=time.monotonic())
             end_m = end_re.search(text)
             if end_m:
                 if not then_prompt:
@@ -458,7 +464,8 @@ class SafeModeManager:
             error = _CONSOLE_ERROR_RE.search(text, begin_m.end() if begin_m else 0)
             if error and _PROMPT_HEAD_RE.search(text, error.end()):
                 return True
-            return bool(begin_m) and idle_for >= 2.0 and _aborted(text[begin_m.end():])
+            quiet = time.monotonic() - visible["since"]
+            return bool(begin_m) and quiet >= 2.0 and _aborted(text[begin_m.end():])
 
         return self._read(done, timeout)
 

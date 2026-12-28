@@ -491,10 +491,48 @@ def test_execute_returns_an_unrecognised_runtime_error_without_waiting_for_the_t
     assert time.monotonic() - started < 10
 
 
+class ProbingConsoleSim(ConsoleSim):
+    """What RouterOS 7.24 and 7.25 really do after a failed command: draw the
+    prompt without its closing "> " and keep asking for the terminal type, so
+    the channel is never quiet for long.
+    """
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+        self._asked_at = None
+
+    def _run(self, line):
+        begin = re.match(r':put "([^"]*)"', line).group(1)
+        self._asked_at = time.monotonic()
+        return (self._echo(line) + begin + "\r\n" + self.error
+                + "\r\n\r\n\r\n\r\n" + f"{self.PROMPT_HEAD} <SAFE> ")
+
+    def recv_ready(self):
+        if not super().recv_ready() and self._asked_at and time.monotonic() - self._asked_at > 0.5:
+            self._pending, self._asked_at = "\x1b[c", time.monotonic()
+        return bool(self._pending)
+
+
+def test_execute_returns_an_error_as_the_real_console_draws_it(
+    monkeypatch, single_device_inventory
+):
+    sim = ProbingConsoleSim("no such item (4)")
+    mgr = _sim_manager(monkeypatch, sim)
+    monkeypatch.setattr(safe_mode_mod.config.mikrotik_config, "command_timeout", 8.0)
+
+    started = time.monotonic()
+    out = mgr.execute("/ip address remove *FF")
+
+    assert out == "no such item (4)"
+    assert time.monotonic() - started < 6
+
+
 @pytest.mark.parametrize("printed", [
     "",                                                         # a slow write
     "1 10.0.0.1 1ms\r\n",                                       # a long read
     "\r\n[admin@RouterA-NL] <SAFE> > ",                         # only a redraw
+    "\r\n[admin@RouterA-NL] <SAFE> ",                           # the same, half drawn
     "1 10.0.0.1 1ms\r\n[admin@RouterA-NL] <SAFE> > \r\n2 10.0.0.2 1ms\r\n",
 ])
 def test_execute_raises_when_the_command_is_still_running_at_the_timeout(
