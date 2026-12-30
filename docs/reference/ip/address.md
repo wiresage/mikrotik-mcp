@@ -44,3 +44,36 @@ Removes an IP address from MikroTik device.
   ```
   remove_ip_address(address_id="*1")
   ```
+
+## `update_ip_address`
+Updates an existing IP address on the MikroTik device.
+- Parameters:
+  - `address_id` (required): Address ID, positional index, or CIDR address value
+  - `address` (optional): IP address with CIDR notation
+  - `interface` (optional): Interface name
+  - `network` (optional): Network address
+  - `broadcast` (optional): Broadcast address
+  - `comment` (optional): Description
+  - `disabled` (optional): Disable address
+- Example:
+  ```
+  update_ip_address(address_id="*1", comment="LAN gateway")
+  ```
+
+## `enable_ip_address`
+Enables an IP address on the MikroTik device.
+- Parameters:
+  - `address_id` (required): Address ID, positional index, or CIDR address value
+- Example:
+  ```
+  enable_ip_address(address_id="*1")
+  ```
+
+## `disable_ip_address`
+Disables an IP address on the MikroTik device.
+- Parameters:
+  - `address_id` (required): Address ID, positional index, or CIDR address value
+- Example:
+  ```
+  disable_ip_address(address_id="*1")
+  ```

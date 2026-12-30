@@ -6,7 +6,7 @@ Built: 2026-10-22
 Source ETag: `"6ad9bd36-641a92"`
 SHA-256: `8d4302c69ff669f18a7313a42a3091dd11c061b266aa95ac3846be47fadfeda8`
 
-**Progress:** 240/402 in-scope commands implemented (60%) · **Partial:** 6 · **Planned:** 148 · **Legacy:** 8 · **Not applicable:** 3
+**Progress:** 241/402 in-scope commands implemented (60%) · **Partial:** 6 · **Planned:** 147 · **Legacy:** 8 · **Not applicable:** 3
 
 Scope: the counts cover only the menus declared in `docs/api-coverage.yml`. A RouterOS menu that is neither declared nor listed under `excluded` is not counted, and the manual check only reports new direct submenus of menus that already have an implemented or partial command.
 
@@ -228,11 +228,10 @@ it does not prove runtime correctness on every RouterOS version.
 
 ## IP
 
-- [ ] **IPv4 address** (`/ip/address`)
-  - Set/update is not exposed; add, print and remove are.
+- [x] **IPv4 address** (`/ip/address`)
   - [x] `add` — `add_ip_address`
   - [x] `print` — `list_ip_addresses`, `get_ip_address`
-  - [ ] `set` — not implemented
+  - [x] `set` — `update_ip_address`, `enable_ip_address`, `disable_ip_address`
   - [x] `remove` — `remove_ip_address`
 - [x] **IP pool** (`/ip/pool`)
   - [x] `add` — `create_ip_pool`, `create_dhcp_pool`
