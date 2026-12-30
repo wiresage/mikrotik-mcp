@@ -2449,7 +2449,7 @@ menus:
     commands:
       print:
         status: implemented
-        tools: [list_backups, backup_info]
+        tools: [list_files, list_backups, backup_info]
         params: [name, type]
         accepted_gaps: [contents]
       remove:

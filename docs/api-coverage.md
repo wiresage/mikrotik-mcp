@@ -658,7 +658,7 @@ it does not prove runtime correctness on every RouterOS version.
   - [x] `clear` — `clear_logs` — not applicable on RouterOS 7 — RouterOS has no command to clear the in-memory log.
 - [x] **Files** (`/file`)
   - File listing, removal and SFTP transfers are exposed; file creation and editing are not.
-  - [x] `print` — `list_backups`, `backup_info`
+  - [x] `print` — `list_files`, `list_backups`, `backup_info`
   - [x] `remove` — `remove_file`
 - [x] **Configuration export** (`/export`)
   - Documented in the configuration-management pages rather than a standalone CLI page.
