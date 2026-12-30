@@ -1141,7 +1141,7 @@ menus:
       print:
         status: implemented
         tools: [list_nat_rules, get_nat_rule]
-        params: [chain, action, src-address, dst-address, protocol, in-interface, out-interface, disabled, invalid]
+        params: [chain, action, src-address, dst-address, protocol, in-interface, out-interface, disabled, invalid, stats]
       set:
         status: implemented
         tools: [update_nat_rule]

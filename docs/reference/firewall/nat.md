@@ -36,6 +36,7 @@ Lists NAT rules on MikroTik device.
   - `interface_filter` (optional): Filter by interface
   - `disabled_only` (optional): Show only disabled rules
   - `invalid_only` (optional): Show only invalid rules
+  - `stats` (optional): Include cumulative packet and byte counters (`BYTES`, `PACKETS`)
 - Example:
   ```
   list_nat_rules(chain_filter="srcnat")

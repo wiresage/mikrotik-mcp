@@ -115,6 +115,10 @@ async def mikrotik_create_nat_rule(
         return f"NAT rule created successfully (ID {new_id}):\n\n{details}"
     return f"NAT rule created successfully with ID: {new_id}"
 
+# print stats lays its counters out for 80 columns and drops what does not fit.
+_STATS_WIDTH = 250
+
+
 @mcp.tool(name="list_nat_rules", annotations=annotate(READ, "List NAT Rules"))
 async def mikrotik_list_nat_rules(
     ctx: Context,
@@ -126,13 +130,18 @@ async def mikrotik_list_nat_rules(
     interface_filter: Optional[str] = None,
     disabled_only: bool = False,
     invalid_only: bool = False,
+    stats: bool = False,
     device: Optional[str] = None
 ) -> str:
-    """Lists NAT rules on the MikroTik device."""
+    """Lists NAT rules on the MikroTik device with optional filtering and cumulative packet/byte counters.
+
+    Notes:
+        stats: when True, prints packet and byte counters (BYTES, PACKETS)
+    """
     await ctx.info(f"Listing NAT rules with filters: chain={chain_filter}, action={action_filter}")
 
     # Build the command
-    cmd = "/ip firewall nat print"
+    cmd = "/ip firewall nat print stats" if stats else "/ip firewall nat print"
 
     # Add filters
     filters = []
@@ -156,13 +165,16 @@ async def mikrotik_list_nat_rules(
     if filters:
         cmd += " where " + " ".join(filters)
 
-    result = await execute_mikrotik_command(cmd, ctx, device=device)
+    extra = {"terminal_width": _STATS_WIDTH} if stats else {}
+    result = await execute_mikrotik_command(cmd, ctx, device=device, **extra)
 
-    # Check for empty result
-    if not result or result.strip() == "" or result.strip() == "no such item":
+    if not has_item_rows(result):
+        if result.strip() and result.strip() != "no such item" and "Flags:" not in result and "Columns:" not in result:
+            return f"Failed to list NAT rules: {result.strip()}"
         return "No NAT rules found matching the criteria."
 
-    return f"NAT RULES:\n\n{result}"
+    heading = "NAT RULES (STATS):" if stats else "NAT RULES:"
+    return f"{heading}\n\n{result}"
 
 @mcp.tool(name="get_nat_rule", annotations=annotate(READ, "Get NAT Rule"))
 async def mikrotik_get_nat_rule(ctx: Context, rule_id: str, device: Optional[str] = None) -> str:

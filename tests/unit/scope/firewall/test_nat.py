@@ -15,9 +15,11 @@ class Script:
     def __init__(self, replies):
         self.replies = replies
         self.commands = []
+        self.kwargs = []
 
     async def __call__(self, command, _ctx, device=None, **kwargs):
         self.commands.append(command)
+        self.kwargs.append(kwargs)
         for key, reply in self.replies.items():
             if key in command:
                 return reply
@@ -69,3 +71,57 @@ def test_create_rejects_an_action_the_chain_does_not_have(ctx, monkeypatch):
     out = _run(m.mikrotik_create_nat_rule(ctx, chain="srcnat", action="dst-nat"))
     assert out.startswith("Error: Invalid action 'dst-nat' for srcnat")
     assert fake.commands == []
+
+
+def test_list_nat_rules_default_preserves_plain_print(ctx, monkeypatch):
+    row = "Flags: X - disabled, I - invalid; D - dynamic\n 0    chain=srcnat action=masquerade out-interface=ether1"
+    fake = _patch(monkeypatch, {"print": row})
+
+    out = _run(m.mikrotik_list_nat_rules(ctx))
+
+    assert fake.commands == ["/ip firewall nat print"]
+    assert fake.kwargs == [{}]
+    assert out.startswith("NAT RULES:\n\n")
+    assert "action=masquerade" in out
+
+
+def test_list_nat_rules_stats_without_filters(ctx, monkeypatch):
+    row = (
+        "Flags: X - disabled, I - invalid; D - dynamic\n"
+        "Columns: CHAIN, ACTION, BYTES, PACKETS\n"
+        "0    srcnat  masquerade  12345  67"
+    )
+    fake = _patch(monkeypatch, {"print stats": row})
+
+    out = _run(m.mikrotik_list_nat_rules(ctx, stats=True))
+
+    assert fake.commands == ["/ip firewall nat print stats"]
+    assert fake.kwargs == [{"terminal_width": 250}]
+    assert out.startswith("NAT RULES (STATS):\n\n")
+    assert "12345" in out
+
+
+def test_list_nat_rules_stats_with_filters(ctx, monkeypatch):
+    row = " 0    srcnat  masquerade  100  2"
+    fake = _patch(monkeypatch, {"print stats": row})
+
+    out = _run(m.mikrotik_list_nat_rules(ctx, chain_filter="srcnat", disabled_only=True, stats=True))
+
+    assert fake.commands == ['/ip firewall nat print stats where chain="srcnat" disabled=yes']
+    assert fake.kwargs == [{"terminal_width": 250}]
+    assert out.startswith("NAT RULES (STATS):\n\n")
+
+
+def test_list_nat_rules_handles_empty_and_legend_only_output(ctx, monkeypatch):
+    legend_only = (
+        "Flags: X - disabled, I - invalid; D - dynamic\n"
+        "Columns: CHAIN, ACTION, BYTES, PACKETS\n"
+    )
+    _patch(monkeypatch, {"print stats": legend_only})
+    assert _run(m.mikrotik_list_nat_rules(ctx, stats=True)) == "No NAT rules found matching the criteria."
+
+    _patch(monkeypatch, {"print": "Flags: X - disabled, I - invalid; D - dynamic\n"})
+    assert _run(m.mikrotik_list_nat_rules(ctx)) == "No NAT rules found matching the criteria."
+
+    _patch(monkeypatch, {})
+    assert _run(m.mikrotik_list_nat_rules(ctx)) == "No NAT rules found matching the criteria."
