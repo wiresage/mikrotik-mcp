@@ -1,11 +1,12 @@
+import ipaddress
 from typing import Optional
 
 from ...connector import execute_mikrotik_command
 from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
-from ...app import mcp, READ, WRITE, DESTRUCTIVE, annotate
+from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from .._shared.selectors import has_item_rows, resolve_item_id, item_count
-from .._shared.results import refused
+from .._shared.results import is_missing, no_such_item, refused
 
 @mcp.tool(name="add_ip_address", annotations=annotate(WRITE, "Add IP Address"))
 async def mikrotik_add_ip_address(
@@ -130,3 +131,88 @@ async def mikrotik_remove_ip_address(ctx: Context, address_id: str, device: Opti
         return f"Failed to remove IP address: {result.strip()}"
 
     return f"IP address '{address_id}' removed successfully."
+
+
+@mcp.tool(name="update_ip_address", annotations=annotate(WRITE_IDEMPOTENT, "Update IP Address"))
+async def mikrotik_update_ip_address(
+    ctx: Context,
+    address_id: str,
+    address: Optional[str] = None,
+    interface: Optional[str] = None,
+    network: Optional[str] = None,
+    broadcast: Optional[str] = None,
+    comment: Optional[str] = None,
+    disabled: Optional[bool] = None,
+    device: Optional[str] = None,
+) -> str:
+    """Updates an existing IP address on the MikroTik device."""
+    await ctx.info(f"Updating IP address: address_id={address_id}")
+
+    updates = []
+    if address is not None:
+        try:
+            ipaddress.IPv4Interface(address)
+        except ValueError:
+            return f"Invalid IPv4 address '{address}'."
+        updates.append(f"address={address}")
+    if interface is not None:
+        updates.append(f'interface="{ros_quoted(interface)}"')
+    if network is not None:
+        try:
+            ipaddress.IPv4Address(network)
+        except ValueError:
+            return f"Invalid network address '{network}'."
+        updates.append(f"network={network}")
+    if broadcast is not None:
+        try:
+            ipaddress.IPv4Address(broadcast)
+        except ValueError:
+            return f"Invalid broadcast address '{broadcast}'."
+        updates.append(f"broadcast={broadcast}")
+    if comment is not None:
+        updates.append(f'comment="{ros_quoted(comment)}"')
+    if disabled is not None:
+        updates.append(f'disabled={"yes" if disabled else "no"}')
+
+    if not updates:
+        return "No updates specified."
+
+    menu = "/ip address"
+    resolved = await resolve_item_id(menu, address_id, ctx, device, execute_mikrotik_command)
+    if resolved:
+        if await item_count(menu, resolved, ctx, device, execute_mikrotik_command) != "1":
+            return f"IP address '{address_id}' not found."
+        target = resolved
+        details_where = f".id={resolved}"
+    else:
+        quoted_id = ros_quoted(address_id)
+        if await is_missing(menu, f'address="{quoted_id}"', ctx, device, execute_mikrotik_command):
+            return f"IP address '{address_id}' not found."
+        target = f'[find address="{quoted_id}"]'
+        lookup_addr = ros_quoted(address) if address is not None else quoted_id
+        details_where = f'address="{lookup_addr}"'
+
+    cmd = f"{menu} set {target} " + " ".join(updates)
+    result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if no_such_item(result):
+        return f"IP address '{address_id}' not found."
+    if refused(result):
+        return f"Failed to update IP address: {result.strip()}"
+
+    details_cmd = f"{menu} print detail where {details_where}"
+    details = await execute_mikrotik_command(details_cmd, ctx, device=device)
+
+    return f"IP address updated successfully:\n\n{details}"
+
+
+@mcp.tool(name="enable_ip_address", annotations=annotate(WRITE_IDEMPOTENT, "Enable IP Address"))
+async def mikrotik_enable_ip_address(ctx: Context, address_id: str, device: Optional[str] = None) -> str:
+    """Enables an IP address on the MikroTik device."""
+    return await mikrotik_update_ip_address(ctx, address_id, disabled=False, device=device)
+
+
+@mcp.tool(name="disable_ip_address", annotations=annotate(WRITE_IDEMPOTENT, "Disable IP Address"))
+async def mikrotik_disable_ip_address(ctx: Context, address_id: str, device: Optional[str] = None) -> str:
+    """Disables an IP address on the MikroTik device."""
+    return await mikrotik_update_ip_address(ctx, address_id, disabled=True, device=device)

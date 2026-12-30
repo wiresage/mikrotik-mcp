@@ -707,7 +707,6 @@ menus:
   /ip/address:
     title: IPv4 address
     section: IP
-    notes: Set/update is not exposed; add, print and remove are.
     commands:
       add:
         status: implemented
@@ -719,7 +718,9 @@ menus:
         tools: [list_ip_addresses, get_ip_address]
         params: [address, interface, network, disabled, dynamic]
       set:
-        status: planned
+        status: implemented
+        tools: [update_ip_address, enable_ip_address, disable_ip_address]
+        params: [address, interface, network, broadcast, comment, disabled]
       remove:
         status: implemented
         tools: [remove_ip_address]
