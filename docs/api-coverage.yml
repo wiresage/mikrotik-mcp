@@ -711,8 +711,8 @@ menus:
       add:
         status: implemented
         tools: [add_ip_address]
-        params: [address, interface, network, broadcast, comment, disabled]
-        accepted_gaps: [netmask]
+        params: [address, interface, network, comment, disabled]
+        accepted_gaps: [broadcast, netmask]
       print:
         status: implemented
         tools: [list_ip_addresses, get_ip_address]
@@ -720,7 +720,8 @@ menus:
       set:
         status: implemented
         tools: [update_ip_address, enable_ip_address, disable_ip_address]
-        params: [address, interface, network, broadcast, comment, disabled]
+        params: [address, interface, network, comment, disabled]
+        accepted_gaps: [broadcast]
       remove:
         status: implemented
         tools: [remove_ip_address]

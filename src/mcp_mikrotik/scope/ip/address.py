@@ -6,7 +6,7 @@ from .._shared.quoting import ros_quoted
 from mcp.server.mcpserver import Context
 from ...app import mcp, READ, WRITE, WRITE_IDEMPOTENT, DESTRUCTIVE, annotate
 from .._shared.selectors import has_item_rows, resolve_item_id, item_count
-from .._shared.results import is_missing, no_such_item, refused
+from .._shared.results import no_such_item, refused
 
 @mcp.tool(name="add_ip_address", annotations=annotate(WRITE, "Add IP Address"))
 async def mikrotik_add_ip_address(
@@ -14,12 +14,14 @@ async def mikrotik_add_ip_address(
     address: str,
     interface: str,
     network: Optional[str] = None,
-    broadcast: Optional[str] = None,
     comment: Optional[str] = None,
     disabled: bool = False,
     device: Optional[str] = None
 ) -> str:
-    """Adds an IP address to an interface on the MikroTik device."""
+    """Adds an IP address to an interface on the MikroTik device.
+
+    `network` only counts on a /32 address; otherwise RouterOS derives it from the prefix and ignores the value.
+    """
     await ctx.info(f"Adding IP address: address={address}, interface={interface}")
 
     # Build the command
@@ -28,9 +30,6 @@ async def mikrotik_add_ip_address(
     # Add optional parameters
     if network:
         cmd += f" network={network}"
-
-    if broadcast:
-        cmd += f" broadcast={broadcast}"
 
     if comment:
         cmd += f' comment="{ros_quoted(comment)}"'
@@ -140,12 +139,14 @@ async def mikrotik_update_ip_address(
     address: Optional[str] = None,
     interface: Optional[str] = None,
     network: Optional[str] = None,
-    broadcast: Optional[str] = None,
     comment: Optional[str] = None,
     disabled: Optional[bool] = None,
     device: Optional[str] = None,
 ) -> str:
-    """Updates an existing IP address on the MikroTik device."""
+    """Updates an existing IP address on the MikroTik device.
+
+    `network` only counts on a /32 address; otherwise RouterOS derives it from the prefix and ignores the value.
+    """
     await ctx.info(f"Updating IP address: address_id={address_id}")
 
     updates = []
@@ -163,12 +164,6 @@ async def mikrotik_update_ip_address(
         except ValueError:
             return f"Invalid network address '{network}'."
         updates.append(f"network={network}")
-    if broadcast is not None:
-        try:
-            ipaddress.IPv4Address(broadcast)
-        except ValueError:
-            return f"Invalid broadcast address '{broadcast}'."
-        updates.append(f"broadcast={broadcast}")
     if comment is not None:
         updates.append(f'comment="{ros_quoted(comment)}"')
     if disabled is not None:
@@ -183,14 +178,15 @@ async def mikrotik_update_ip_address(
         if await item_count(menu, resolved, ctx, device, execute_mikrotik_command) != "1":
             return f"IP address '{address_id}' not found."
         target = resolved
-        details_where = f".id={resolved}"
+        item_ids = [resolved]
     else:
         quoted_id = ros_quoted(address_id)
-        if await is_missing(menu, f'address="{quoted_id}"', ctx, device, execute_mikrotik_command):
+        # Noted before the write, which may change the very address that names the entry.
+        found = await execute_mikrotik_command(f':put [{menu} find where address="{quoted_id}"]', ctx, device=device)
+        if not found.strip():
             return f"IP address '{address_id}' not found."
         target = f'[find address="{quoted_id}"]'
-        lookup_addr = ros_quoted(address) if address is not None else quoted_id
-        details_where = f'address="{lookup_addr}"'
+        item_ids = found.strip().split(";")
 
     cmd = f"{menu} set {target} " + " ".join(updates)
     result = await execute_mikrotik_command(cmd, ctx, device=device)
@@ -200,8 +196,9 @@ async def mikrotik_update_ip_address(
     if refused(result):
         return f"Failed to update IP address: {result.strip()}"
 
-    details_cmd = f"{menu} print detail where {details_where}"
-    details = await execute_mikrotik_command(details_cmd, ctx, device=device)
+    details = ""
+    for item_id in item_ids:
+        details += await execute_mikrotik_command(f"{menu} print detail where .id={item_id}", ctx, device=device)
 
     return f"IP address updated successfully:\n\n{details}"
 
