@@ -120,6 +120,8 @@ class MikrotikConfig(BaseSettings):
     allow_ssh_agent: bool = False
     ssh_agent_key: SSHAgentKeySelector = None
     read_only: bool = False
+    # Optional exact catalogue as a JSON array in MIKROTIK_READ_ONLY_TOOLS.
+    read_only_tools: Optional[frozenset[str]] = None
     sensitive_hiding: bool = False
     # Seconds a command may wait for the device before the call fails. Idle time on the SSH
     # channel, not a total: output that keeps arriving resets it. See mikrotik_ssh_client.

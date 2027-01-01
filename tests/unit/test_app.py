@@ -259,6 +259,7 @@ print(json.dumps({tool.name: tool.annotations.read_only_hint for tool in tools})
 
 def _assert_read_only_catalogue(tools):
     assert tools
+    assert {"ping", "traceroute", "torch", "sniff_packets"}.isdisjoint(tools)
     assert all(read_only is True for read_only in tools.values())
     for name in _file_creating_tool_names():
         assert name not in tools
@@ -310,3 +311,68 @@ def test_sensitive_hiding_env_and_cli_omit_unsafe_tools(args):
     assert "download_file" not in tools
     assert "generate_wireguard_client_config" not in tools
     assert "list_devices" in tools
+
+
+@pytest.fixture
+def read_server(monkeypatch):
+    from mcp_mikrotik import config
+    from mcp_mikrotik.config import MikrotikConfig
+    from mcp_mikrotik.configured_mcp_server import ConfiguredMCPServer
+
+    monkeypatch.setattr(config, "mikrotik_config", MikrotikConfig(read_only=True))
+    return ConfiguredMCPServer("read-only-test")
+
+
+@pytest.mark.parametrize("hints", [
+    {"destructive_hint": True},
+    {"idempotent_hint": None},
+    {"open_world_hint": True},
+])
+def test_read_only_rejects_unsafe_annotations(read_server, hints):
+    from mcp_mikrotik.app import READ
+
+    with pytest.raises(ValueError, match="read"):
+        read_server.add_tool(
+            lambda: "ok", name="read", annotations=READ.model_copy(update=hints)
+        )
+
+
+def test_read_only_rejects_extra_arguments(read_server):
+    from mcp.server.mcpserver.exceptions import ToolError
+    from mcp_mikrotik.app import READ
+
+    @read_server.tool(annotations=READ)
+    def read() -> str:
+        return "ok"
+
+    with pytest.raises(ToolError):
+        asyncio.run(read_server.call_tool("read", {"unexpected": True}))
+
+
+def test_read_only_validates_catalogue(read_server, monkeypatch):
+    from mcp_mikrotik import config
+    from mcp_mikrotik.app import READ
+
+    with pytest.raises(ValueError, match="empty"):
+        read_server.validate_read_only_catalogue()
+
+    read_server.add_tool(lambda: "ok", name="read", annotations=READ)
+    with pytest.raises(ValueError, match="Duplicate"):
+        read_server.add_tool(lambda: "ok", name="read", annotations=READ)
+
+    monkeypatch.setattr(config.mikrotik_config, "read_only_tools", frozenset({"read", "missing"}))
+    with pytest.raises(ValueError, match="missing"):
+        read_server.validate_read_only_catalogue()
+
+    monkeypatch.setattr(config.mikrotik_config, "read_only_tools", frozenset({"read"}))
+    read_server.validate_read_only_catalogue()
+    read_server.remove_tool("read")
+    with pytest.raises(ValueError, match="empty"):
+        read_server.validate_read_only_catalogue()
+
+
+def test_read_only_rejects_unknown_tool(read_server):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    with pytest.raises(ToolError, match="Unknown tool"):
+        asyncio.run(read_server.call_tool("missing", {}))
