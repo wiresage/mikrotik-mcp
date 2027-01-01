@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Dict, Optional, Tuple
 
+from . import config
 from .mikrotik_ssh_client import MikroTikSSHClient
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,25 @@ def _markers() -> tuple[str, str, str]:
 
 def _standalone(marker: str) -> re.Pattern:
     return re.compile(rf'^[ \t]*{re.escape(marker)}[ \t]*$', re.MULTILINE)
+
+
+def _aborted(body: str) -> bool:
+    """Whether the text after BEGIN shows a command that stopped before END.
+
+    That takes a message followed by a fresh prompt.  A prompt with nothing
+    in front of it, or with output after it, is only a redraw: the command
+    may still be running.  After an error the real console draws that prompt
+    without its closing "> " (``[admin@X] <SAFE> ``), so that counts too.
+    """
+    error = _CONSOLE_ERROR_RE.search(body)
+    if error and _PROMPT_HEAD_RE.search(body, error.end()):
+        return True
+    lines = [line.strip() for line in body.split('\n') if line.strip()]
+    return (
+        bool(lines)
+        and bool(_PROMPT_NOISE_RE.match(lines[-1]))
+        and not _PROMPT_HEAD_RE.search(lines[0])
+    )
 
 
 class SafeModeManager:
@@ -200,7 +220,9 @@ class SafeModeManager:
         with self._lock:
             _, begin, end = _markers()
             self._channel.send(f':put "{begin}"; {command}; :put "{end}"\n')
-            raw = self._read_until_marker(begin, end)
+            raw = self._read_until_marker(
+                begin, end, timeout=config.mikrotik_config.command_timeout
+            )
             return self._extract_output(raw, begin, end)
 
     def commit(self) -> str:
@@ -408,21 +430,28 @@ class SafeModeManager:
         return self._read(lambda _text, idle_for: idle_for >= idle, timeout)
 
     def _read_until_marker(
-        self, begin: str, end: str, timeout: float = 30.0, then_prompt: bool = False
+        self, begin: str, end: str, timeout: float, then_prompt: bool = False
     ) -> str:
         """Read until the END marker is printed on its own line.
 
         A command that fails never prints END: a parse error stops the whole
         line (so BEGIN is missing too) and a runtime error ends the script.
         In both cases the console prints the error and a fresh prompt, which
-        ends the read early instead of sitting out the timeout.  With
+        ends the read early instead of sitting out the timeout.  An error
+        whose wording is not recognised ends it once nothing new has appeared
+        for a moment, as the prompt could be a redraw.  With
         ``then_prompt`` the read also waits (briefly) for the prompt that
         follows END, which shows the console state after the command.
         """
         begin_re, end_re = _standalone(begin), _standalone(end)
         end_seen: Dict[str, float] = {}
+        # At a prompt the console re-sends ESC[c about every 1.5 s, so the channel
+        # never goes quiet. What does is the visible text.
+        visible = {"text": "", "since": 0.0}
 
         def done(text: str, _idle_for: float) -> bool:
+            if text != visible["text"]:
+                visible.update(text=text, since=time.monotonic())
             end_m = end_re.search(text)
             if end_m:
                 if not then_prompt:
@@ -433,7 +462,10 @@ class SafeModeManager:
                 return time.monotonic() - first > 5.0
             begin_m = begin_re.search(text)
             error = _CONSOLE_ERROR_RE.search(text, begin_m.end() if begin_m else 0)
-            return bool(error) and bool(_PROMPT_HEAD_RE.search(text, error.end()))
+            if error and _PROMPT_HEAD_RE.search(text, error.end()):
+                return True
+            quiet = time.monotonic() - visible["since"]
+            return bool(begin_m) and quiet >= 2.0 and _aborted(text[begin_m.end():])
 
         return self._read(done, timeout)
 
@@ -485,8 +517,10 @@ class SafeModeManager:
     def _extract_output(self, raw: str, begin: str, end: str) -> str:
         """Return what the command printed between the BEGIN and END markers.
 
-        Without an END marker the command failed at runtime: the output is
-        what it printed before the next prompt (the RouterOS error message).
+        Without an END marker but with a new prompt the command failed at
+        runtime: the output is what it printed before that prompt (the
+        RouterOS error message).  With neither it is still running, which
+        must raise: callers take an empty result from a write as success.
         Without a BEGIN marker nothing ran (a parse error): the output is the
         console's error line.  No marker and no error means no answer at all.
         """
@@ -518,7 +552,15 @@ class SafeModeManager:
                 break
             result_lines.append(line)
 
-        return '\n'.join(result_lines).strip()
+        output = '\n'.join(result_lines).strip()
+        if end_m is None and not (output and _aborted(body)):
+            # The output is left out of the message: a redrawn echo in it may
+            # carry a password or key.
+            raise RuntimeError(
+                "The command did not finish within the timeout. It may still be "
+                "running, so its result is unknown."
+            )
+        return output
 
     def _cleanup(self) -> None:
         self._active = False
