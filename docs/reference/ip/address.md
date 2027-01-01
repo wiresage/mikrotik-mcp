@@ -5,8 +5,7 @@ Adds an IP address to an interface.
 - Parameters:
   - `address` (required): IP address with CIDR notation
   - `interface` (required): Interface name
-  - `network` (optional): Network address
-  - `broadcast` (optional): Broadcast address
+  - `network` (optional): Network address. RouterOS uses it only on a /32 address; otherwise it is derived from the prefix and the value is ignored
   - `comment` (optional): Description
   - `disabled` (optional): Disable address
 - Example:
@@ -51,8 +50,7 @@ Updates an existing IP address on the MikroTik device.
   - `address_id` (required): Address ID, positional index, or CIDR address value
   - `address` (optional): IP address with CIDR notation
   - `interface` (optional): Interface name
-  - `network` (optional): Network address
-  - `broadcast` (optional): Broadcast address
+  - `network` (optional): Network address. RouterOS uses it only on a /32 address; otherwise it is derived from the prefix and the value is ignored
   - `comment` (optional): Description
   - `disabled` (optional): Disable address
 - Example:

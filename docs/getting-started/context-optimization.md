@@ -1,6 +1,6 @@
 # Context Length Optimization
 
-MikroTik MCP ships **306 tools**. The `tools/list` answer a client receives is about
+MikroTik MCP ships **309 tools**. The `tools/list` answer a client receives is about
 253 KB of JSON, which is roughly 63 000 tokens (an estimate at four characters per
 token; tokenizers differ). That is more than the entire context window of many local
 LLMs (LM Studio, Ollama, etc.).
@@ -41,7 +41,7 @@ keeps a `Notes:` block only when something is not obvious from its signature.
 | `generate_wireguard_client_config` | 120 chars |
 | `create_queue_type` | 405 chars |
 | `create_filter_rule` | 543 chars |
-| _all 306 tools (avg)_ | **153 chars** |
+| _all 309 tools (avg)_ | **153 chars** |
 
 The longest are the read tools that explain a legend or a redaction rule, for example
 `get_ipsec_installed_sa` (about 1 640 chars) and `list_netwatch` (about 1 170 chars).
@@ -60,7 +60,7 @@ are building an integration, prefer displaying the title in compact views.
 
 Start the server with `--read-only` (or `MIKROTIK_READ_ONLY=true`). It exposes only the
 140 tools that change nothing on the router, and their `tools/list` answer is about
-97 KB, roughly 24 000 tokens, against about 63 000 for all 306 tools. See the
+97 KB, roughly 24 000 tokens, against about 63 000 for all 309 tools. See the
 [CLI options](installation.md#cli-options).
 
 > `--read-only` limits the MCP tool catalogue only. Use a restricted RouterOS

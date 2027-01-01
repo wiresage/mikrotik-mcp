@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from tests.conftest import FakeExecutor
 
 
@@ -83,14 +85,13 @@ def test_update_by_internal_id(ctx, monkeypatch):
             address="192.168.88.2/24",
             interface="ether1",
             network="192.168.88.0",
-            broadcast="192.168.88.255",
             comment="LAN gateway",
             disabled=False,
         )
     )
     assert (
         '/ip address set *1 address=192.168.88.2/24 interface="ether1" network=192.168.88.0 '
-        'broadcast=192.168.88.255 comment="LAN gateway" disabled=no'
+        'comment="LAN gateway" disabled=no'
     ) in seen
     assert "updated successfully" in out.lower()
 
@@ -102,9 +103,9 @@ def test_update_by_address_value(ctx, monkeypatch):
 
     async def fake(cmd, _ctx, device=None):
         seen.append(cmd)
-        if 'count-only where address="192.168.88.1/24"' in cmd:
-            return "1"
-        if 'print detail where address="192.168.88.1/24"' in cmd:
+        if ':put [/ip address find where address="192.168.88.1/24"]' in cmd:
+            return "*7"
+        if "print detail where .id=*7" in cmd:
             return " 0    address=192.168.88.1/24 interface=ether2"
         return ""
 
@@ -291,16 +292,18 @@ def test_update_rejects_invalid_network_injection(ctx, monkeypatch):
     assert seen == []
 
 
-def test_update_rejects_invalid_broadcast_injection(ctx, monkeypatch):
+@pytest.mark.parametrize("new_address", ["10.0.0.2", "10.0.0.2/255.255.255.0"])
+def test_update_shows_the_entry_when_routeros_rewrites_the_new_address(ctx, monkeypatch, new_address):
+    """RouterOS keeps the old prefix, or rewrites the mask, so the entry cannot be read back by what was written."""
     from mcp_mikrotik.scope.ip import address as m
 
-    seen = []
-
     async def fake(cmd, _ctx, device=None):
-        seen.append(cmd)
+        if cmd.startswith(":put [/ip address find"):
+            return "*7"
+        if cmd == "/ip address print detail where .id=*7":
+            return " 0    address=10.0.0.2/24 interface=ether1"
         return ""
 
     monkeypatch.setattr(m, "execute_mikrotik_command", fake, raising=True)
-    out = _run(m.mikrotik_update_ip_address(ctx, address_id="*1", broadcast="10.0.0.255 comment=pwned"))
-    assert "invalid broadcast address" in out.lower()
-    assert seen == []
+    out = _run(m.mikrotik_update_ip_address(ctx, address_id="10.0.0.1/24", address=new_address))
+    assert "address=10.0.0.2/24" in out
