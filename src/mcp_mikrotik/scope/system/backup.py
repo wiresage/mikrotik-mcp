@@ -2,6 +2,8 @@ from typing import Literal, Optional, List
 from ...app import mcp, READ, WRITE, DANGEROUS, annotate
 from ...connector import execute_mikrotik_command, download_file_sync, run_blocking, upload_file_sync
 from ... import config
+from .._shared.quoting import ros_quoted
+from .._shared.selectors import has_item_rows
 from mcp.server.mcpserver import Context
 import asyncio
 import base64
@@ -81,6 +83,41 @@ async def mikrotik_list_backups(
         return "No backup files found."
 
     return f"BACKUP FILES:\n\n{result}"
+
+
+_FILE_PROPLIST = ".id,name,type,size,creation-time,last-modified"
+
+
+@mcp.tool(name="list_files", annotations=annotate(READ, "List Files"))
+async def mikrotik_list_files(
+    ctx: Context,
+    name_filter: Optional[str] = None,
+    file_type: Optional[str] = None,
+    device: Optional[str] = None,
+) -> str:
+    """Lists files on the MikroTik device without fetching file contents.
+
+    Notes:
+        `name_filter` is a substring match (`name~`); `file_type` is an exact match (`type=`).
+    """
+    await ctx.info(f"Listing files: name_filter={name_filter}, file_type={file_type}")
+
+    cmd = f"/file print detail proplist={_FILE_PROPLIST}"
+
+    conditions = []
+    if name_filter:
+        conditions.append(f'name~"{ros_quoted(name_filter)}"')
+    if file_type:
+        conditions.append(f'type="{ros_quoted(file_type)}"')
+    if conditions:
+        cmd += " where " + " and ".join(conditions)
+
+    result = await execute_mikrotik_command(cmd, ctx, device=device)
+
+    if not has_item_rows(result):
+        return "No files found matching the criteria."
+
+    return f"FILES:\n\n{result}"
 
 @mcp.tool(name="create_export", annotations=annotate(WRITE, "Create Config Export"))
 async def mikrotik_create_export(

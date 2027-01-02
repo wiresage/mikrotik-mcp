@@ -22,6 +22,16 @@ Lists backup files on MikroTik device.
   list_backups()
   ```
 
+## `list_files`
+Lists files on MikroTik device (metadata only, without file contents).
+- Parameters:
+  - `name_filter` (optional): Substring filter on file name
+  - `file_type` (optional): Exact filter on file type (e.g., `"backup"`, `"script"`, `".rsc file"`, `"directory"`)
+- Example:
+  ```
+  list_files(name_filter="backup", file_type="backup")
+  ```
+
 ## `create_export`
 Creates a configuration export on MikroTik device.
 - Parameters:
